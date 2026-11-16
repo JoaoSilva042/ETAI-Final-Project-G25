@@ -1,0 +1,103 @@
+import yaml
+import pandas as pd
+
+from src.data import load_data
+
+from src.cleaning import clean_dataset
+from src.feature_engineering import feature_engineering
+
+def load_config(path: str = "config.yaml") -> dict:
+    with open(path, encoding="utf-8") as file:
+        return yaml.safe_load(file)
+
+def main():
+
+    #load do config função load_config(path): -> config dict
+
+    config = load_config()
+
+    #load data config[data]: -> dataset - config com data
+    
+    df = load_data(config["data"]["train"])
+
+    print(df.shape)
+
+    #transforamar missing_values/placeholder_missing em Nan - config com placeholder tokens
+    #limpar erros de valores impossiveis para nan(data): -> data - config com regras para colunas
+    #fazer os mappings de valores com erros em categorias(data): -> data - config com mappings
+    #tirar variáveis a mais(data): -> data - config com collumns_to_drop
+    #limpar duplicados  data_duplicates(data): -> data -  config com id - limpamos agora porque duas linhas em que os valores missing têm placeholders diferentes, depois da limpeza ficam iguais
+
+    cleaning_config = config["cleaning"]
+    df_clean = clean_dataset(df, cleaning_config, is_train = True)
+
+    print(df_clean.shape)
+    #fazer feature engineering(data) -> data - config com features a fazer + categorical e numerical - ver como fazemos isto, só podemos fazer aqui features que não aprendam com os dados
+    engineering_config = config["feature_engineering"]
+    df_eng = feature_engineering(df_clean, engineering_config )
+    print(df_eng.shape)
+
+    #separar o X de y(data): -> X, Y_reg, Y_clas extra se houver - config com target
+
+    #trancar o test temporal(X,Y, datas do teste) -> X_dev, Y_dev, X_test, Y_test - config com datas do teste final 
+    #Pipelines para o modelo classificação e para o modelo regressão com preprocessing(feature engineering + imputing), feature selection e modelo
+  
+
+    #para task em [classificação, regressão]:
+        # X_task, Y_task = X, Y_clas - se task for regression: X - 1, Y_reg
+        #resultado = train_task(X_task, Y_task, config, task) -> # train_task(X, y, config, task) -> {
+        #     "fold_scores": ...,       # métricas de cada outer fold
+        #     "fold_params": ...,       # melhores hiperparâmetros por fold
+        #     "fold_features": ...,     # features escolhidas por fold
+        #     "final_model": ...,       # pipeline treinada no dev completo
+        # }
+        #guardar modelo
+
+
+    # depois voltamos a treinar o modelo no dev completo e testamos na parte que demos holdout
+
+    # aqui o config vai ter que ter os search spaces para cada modelo, os métodos de imputation para cada tipo de variavel, os scalers, o modelo ativo para classificação e o de regressão 
+    #, tem que ter alguma menção de onde começam e acabam os folds, seja os inner como os outer, a selection metric e as outras metricas
+
+    # no final guardamos os melhores modelos - o config tem que ter o path para guardar os modelos 
+
+
+
+
+
+    #notas:
+      #Para cada pipline:
+       # """para cada outer fold (3):
+            #outer_train, outer_val = ...
+            #Optuna: para cada trial
+                #testa uns hiperparâmetros
+                #score do trial = média nos 3 inner folds (que estão DENTRO do outer_train)
+            #melhores hiperparâmetros → treina no outer_train completo
+            #avalia no outer_val → 1 score
+        #média dos 3 scores do outer = estimativa honesta"""
+
+    #def train_task(X, y, config, task):
+    # 0. ler a parte da config desta tarefa
+    #    task_cfg = config[task]   -> modelo, search space, métricas, selection_metric
+
+    # 1. construir a pipeline (por treinar)
+    #    build_pipeline(config, task) -> Pipeline(preprocessing -> selection -> modelo)
+
+    # 2. criar os splitters
+    #    outer_cv = TimeSeriesSplit(n_splits = config[...]["outer_splits"])
+    #    inner_cv = TimeSeriesSplit(n_splits = config[...]["inner_splits"])
+
+    # 3. NESTED CV — estimativa honesta
+    #    para cada (train_idx, val_idx) em outer_cv.split(X):
+    #        X_tr, y_tr = X[train_idx], y[train_idx]
+    #        X_val, y_val = X[val_idx], y[val_idx]
+    #
+    #        best_params = tune(pipeline, X_tr, y_tr, inner_cv, search_space, n_trials)
+    #        modelo = pipeline com best_params, treinado em X_tr
+    #        guardar: scores em X_val, best_params, features escolhidas, previsões de X_val
+
+    # 4. MODELO FINAL
+    #    best_params = tune(pipeline, X, y, inner_cv, ...)   # agora no dev completo
+    #    final_model = pipeline com best_params, treinado em X
+
+    # 5. devolver o dicionário
