@@ -8,21 +8,125 @@ data:
   customers: data/raw/clientes.csv
   sample_submission: data/raw/sample_submission.csv
 
+
+cleaning:
+  placeholder_tokens:
+    - "-"
+    - "_"
+    - "?"
+    - "nan"
+    - " "
+  
+  validity_rules:
+    age:
+      min: 17
+      max: 90
+    
+    capital_gain:
+      min: 0
+    
+  canonical_categories:
+    zona:
+      norte: "Norte"
+      n: "Norte"
+      sul: "Sul"
+  
+  columns_to_drop: []
+  
+  
+  id_column: "ID"
+  non_feature_columns: ["ID", "customer_id", "repeat_purchase_90d", "spend_next_90d"]
+  max_missing_fraction: 0.9
+  duplicate_id_keep: "first"
+
+
+feature_engineering:
+  ratios:
+    - name: shipping_ratio
+      numerator: "Total Portes"
+      denominator: "Total a Pagar"
+    - name: tax_ratio
+      numerator: "Total Imp_"
+      denominator: "Total a Pagar"
+    - name: price_vs_mean
+      numerator: "Total a Pagar"
+      denominator: "prior_mean_purchase_value"
+
+  date:
+    column: "purchase_date"
+    cyclical: ["month", "dayofweek"]
+    plain: ["year"]
+      
+      
+
+
+
 columns:
-  row_id: ID
-  customer_id: customer_id
-  date: purchase_date
+  extras:
+    row_id: ID
+    customer_id: customer_id
+    date: purchase_date
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
 
+
+
+models:
+  classification:
+    type: random_forest
+    params:
+      n_estimators: 100
+      random_state: 42
+
+  regression:
+    type: ridge
+    params: {}
+
+
+
 validation:
-  # Proposal only. Validate choices before implementation.
   strategy: purged_expanding_window
   horizon_days: 90
-  n_splits: 5
-  holdout_start: '2024-01-01'
-  holdout_end: '2025-02-15'
-  random_seed: 42
+  purchase_date: "purchase_date"
+
+  holdout_start: "2024-01-01"
+
+  outer:
+    validation_starts:
+      - "2020-10-01"
+      - "2021-10-01"
+      - "2022-10-01"
+    validation_months: 12
+
+  inner:
+    n_splits: 3
+    validation_months: 6
+
+
+tuning:
+  enabled: true
+  n_trials: 3
+
+  search_spaces:
+    classification:
+      random_forest:
+        model__max_depth:
+          type: int
+          low: 2
+          high: 10
+        model__min_samples_leaf:
+          type: int
+          low: 1
+          high: 8
+
+    regression:
+      ridge:
+        model__alpha:
+          type: float
+          low: 0.01
+          high: 100.0
+          log: true
+
 
 outputs:
   audit_summary: outputs/audit_summary.json

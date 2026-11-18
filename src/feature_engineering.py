@@ -1,0 +1,44 @@
+import pandas as pd
+import numpy as np
+
+
+
+
+def ratio_eng(df,config_engineering):
+    out = df.copy()
+    for ratio in config_engineering["ratios"]:
+        if ratio["denominator"] not in out or ratio["numerator"] not in out:
+            print(f"{ratio["name"]} cant be done")
+            continue
+        out[ratio["name"]] = out[ratio["numerator"]]/out[ratio["denominator"]]
+        out[ratio["name"]] = out[ratio["name"]].replace([-np.inf,np.inf], np.nan)
+
+    return out
+
+_Periods = {"month": 12, "dayofweek": 7}
+
+def date_eng(df, config_date)-> pd.DataFrame:
+    out = df.copy()
+
+    if config_date["column"] is None or config_date["column"] not in df.columns:
+        print("There's no date column")
+        return out
+    
+    if config_date["column"] in out.columns:
+        date_c = out[config_date["column"]] 
+        date_c = pd.to_datetime(date_c)
+    for value in config_date["cyclical"]:
+        values = getattr(date_c.dt, value)
+        cycle = _Periods[value]
+        out[f"{value}_sin"] = np.sin(2 * np.pi * values / cycle)
+        out[f"{value}_cos"] = np.cos(2 * np.pi * values / cycle)
+    for value in config_date["plain"]:
+        values = getattr(date_c.dt,value)
+        out[value] = values
+    return out
+
+def feature_engineering(df, feature_eng_config)-> pd.DataFrame:
+    out = df.copy()
+    out = ratio_eng(out,feature_eng_config)
+    out = date_eng(out, feature_eng_config["date"])
+    return out
