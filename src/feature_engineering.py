@@ -15,7 +15,20 @@ def ratio_eng(df,config_engineering):
 
     return out
 
+
+def add_missing_indicators(df, columns) -> pd.DataFrame:
+    
+    out = df.copy()
+    for col in columns:
+        if col not in out:
+            print(f"Missing indicator: column {col} not found")
+            continue
+        out[f"{col}_was_missing"] = out[col].isna().astype(int)
+    return out
+
 _Periods = {"month": 12, "dayofweek": 7}
+
+
 
 def date_eng(df, config_date)-> pd.DataFrame:
     out = df.copy()
@@ -41,4 +54,5 @@ def feature_engineering(df, feature_eng_config)-> pd.DataFrame:
     out = df.copy()
     out = ratio_eng(out,feature_eng_config)
     out = date_eng(out, feature_eng_config["date"])
+    out = add_missing_indicators(out, feature_eng_config.get("missing_indicators", []))
     return out

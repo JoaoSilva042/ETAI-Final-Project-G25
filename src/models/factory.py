@@ -1,52 +1,83 @@
-
+import numpy as np
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.dummy import DummyClassifier, DummyRegressor
-from sklearn.ensemble import (
-    GradientBoostingClassifier,
-    GradientBoostingRegressor,
-    HistGradientBoostingClassifier,
-    HistGradientBoostingRegressor,
-    RandomForestClassifier,
-    RandomForestRegressor,
-)
-from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+from sklearn.ensemble import (AdaBoostClassifier, AdaBoostRegressor, BaggingClassifier,
+                              RandomForestClassifier, RandomForestRegressor)
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import Pipeline
+from sklearn.random_projection import SparseRandomProjection
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from xgboost import XGBClassifier, XGBRegressor
+
+from src.preprocessing import build_preprocessor
+from src.feature_selection import build_selector
+
+
+# --- modelos "compostos", reaproveitados da pipeline semanal ---
+
+def adaboost_classifier(max_depth=1, **params):
+    return AdaBoostClassifier(estimator=DecisionTreeClassifier(max_depth=max_depth), **params)
+
+
+def adaboost_regressor(max_depth=3, **params):
+    return AdaBoostRegressor(estimator=DecisionTreeRegressor(max_depth=max_depth), **params)
+
+
+def oblique_random_forest(n_estimators=100, n_components=10, density="auto",
+                          random_state=None, n_jobs=None, **tree_params):
+    
+    tree_params.setdefault("max_features", "sqrt")
+    oblique_tree = Pipeline([
+        ("project", SparseRandomProjection(n_components=n_components, density=density,
+                                           random_state=random_state)),
+        ("tree", DecisionTreeClassifier(**tree_params)),
+    ])
+    return BaggingClassifier(estimator=oblique_tree, n_estimators=n_estimators,
+                             random_state=random_state, n_jobs=n_jobs)
 
 
 _CLASSIFIERS = {
     "dummy": DummyClassifier,
     "logistic_regression": LogisticRegression,
-    "decision_tree": DecisionTreeClassifier,
     "random_forest": RandomForestClassifier,
-    "gradient_boosting": GradientBoostingClassifier,
-    "hist_gradient_boosting": HistGradientBoostingClassifier,
+    "oblique_random_forest": oblique_random_forest,
+    "adaboost": adaboost_classifier,
+    "xgboost": XGBClassifier,
 }
 
 _REGRESSORS = {
     "dummy": DummyRegressor,
-    "linear_regression": LinearRegression,
     "ridge": Ridge,
-    "decision_tree": DecisionTreeRegressor,
     "random_forest": RandomForestRegressor,
-    "gradient_boosting": GradientBoostingRegressor,
-    "hist_gradient_boosting": HistGradientBoostingRegressor,
+    "adaboost": adaboost_regressor,
+    "xgboost": XGBRegressor,
 }
 
 
-def build_model(model_config: dict, task: str):
-    if task == "classification":
-        models = _CLASSIFIERS
-    elif task == "regression":
-        models = _REGRESSORS
-    else:
+def build_model(model_config, task):
+    models = {"classification": _CLASSIFIERS, "regression": _REGRESSORS}.get(task)
+    if models is None:
         raise ValueError(f"Unknown task: {task}. Expected 'classification' or 'regression'.")
 
     model_type = model_config["type"]
     if model_type not in models:
         raise ValueError(f"Unknown {task} model: {model_type}. Options: {list(models)}")
 
-    return models[model_type](**(model_config.get("params") or {}))
+    model = models[model_type](**(model_config.get("params") or {}))
+
+    # Regressão com log: o modelo aprende log(1 + gasto) e a previsão volta a euros sozinha
+    if task == "regression" and model_config.get("log_target", False):
+        model = TransformedTargetRegressor(regressor=model, func=np.log1p, inverse_func=np.expm1)
+    return model
 
 
-def build_pipeline(model_config: dict, task: str) -> Pipeline:
-    return Pipeline([("model", build_model(model_config, task))])
+def build_pipeline(X, config, task, seed):
+    """preprocessing -> feature selection (opcional) -> modelo, tudo treinado por fold."""
+    steps = [("prep", build_preprocessor(X, config["preprocessing"], seed))]
+
+    selector = build_selector(config["feature_selection"], task, seed)
+    if selector is not None:
+        steps.append(("select", selector))
+
+    steps.append(("model", build_model(config["models"][task], task)))
+    return Pipeline(steps)
