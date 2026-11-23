@@ -56,6 +56,22 @@ feature_engineering:
     column: "purchase_date"
     cyclical: ["month", "dayofweek"]
     plain: ["year"]
+
+  missing_indicators: {}
+
+
+preprocessing:
+  numeric_imputer:
+    name: median            # median | mean | knn | iterative | iterative_rf
+    params: {}              # knn -> {n_neighbors: 5} ; iterative -> {max_iter: 10}
+  categorical_imputer: constant   # constant ("Missing") | most_frequent
+  scaler: robust            # standard | robust | none
+  encoder: target           # onehot | ordinal | target (para as categóricas não ordinais)
+
+  numeric_features: []      # preencher: incluir as features novas (rácios, sin/cos, year, *_was_missing)
+  categorical_features: []  # preencher: payment_type, salesperson, ...
+  ordinal_features: {}      # ex.: {tamanho: ["pequeno", "medio", "grande"]}  (só se a EDA encontrar)
+
       
       
 
@@ -73,14 +89,16 @@ columns:
 
 models:
   classification:
-    type: random_forest
-    params:
-      n_estimators: 100
-      random_state: 42
-
-  regression:
-    type: ridge
+    type: xgboost        # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
     params: {}
+  regression:
+    type: ridge          # dummy | ridge | random_forest | adaboost | xgboost
+    params: {}
+    log_target: false    # true: treina em log(1 + gasto)
+
+feature_selection:
+  method: none           # none | vote | kbest | model | l1 | rfe
+  params: {}             # vote: {min_votes: 2} | kbest: {k: 20} | model: {threshold: mean} | l1: {strength: 0.01} | rfe: {n_features: 20}
 
 
 
@@ -104,28 +122,83 @@ validation:
 
 
 tuning:
-  enabled: true
-  n_trials: 3
+  n_trials: 30
+  seed: 42
+  metric:
+    classification: roc_auc                        # decisão B: o threshold para o F1 escolhe-se depois
+    regression: neg_root_mean_squared_error        # RMSE (com sinal negativo, para "maior = melhor")
 
   search_spaces:
     classification:
+      logistic_regression:
+        model__C: {type: float, low: 0.001, high: 100.0, log: true}   # força da regularização (menor = mais forte)
+        model__max_iter: {type: categorical, choices: [2000]}
+
       random_forest:
-        model__max_depth:
-          type: int
-          low: 2
-          high: 10
-        model__min_samples_leaf:
-          type: int
-          low: 1
-          high: 8
+        model__n_estimators: {type: int, low: 100, high: 500, log: true}
+        model__max_depth: {type: int, low: 3, high: 20}
+        model__min_samples_leaf: {type: int, low: 1, high: 100, log: true}
+        model__max_features: {type: categorical, choices: ["sqrt", 0.5, 1.0]}
+
+      oblique_random_forest:
+        model__n_estimators: {type: int, low: 50, high: 300, log: true}
+        model__estimator__project__n_components: {type: int, low: 3, high: 20}   # nº de projeções por árvore
+        model__estimator__tree__max_depth: {type: int, low: 3, high: 20}
+        model__estimator__tree__min_samples_leaf: {type: int, low: 1, high: 100, log: true}
+
+      adaboost:
+        model__estimator__max_depth: {type: int, low: 1, high: 6}   # profundidade das árvores de base
+        model__n_estimators: {type: int, low: 25, high: 400, log: true}
+        model__learning_rate: {type: float, low: 0.01, high: 1.0, log: true}
+
+      xgboost:
+        model__n_estimators: {type: int, low: 50, high: 600, log: true}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: true}
+        model__max_depth: {type: int, low: 2, high: 8}
+        model__min_child_weight: {type: float, low: 1.0, high: 50.0, log: true}
+        model__subsample: {type: float, low: 0.5, high: 1.0}
+        model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
+        model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
 
     regression:
       ridge:
-        model__alpha:
-          type: float
-          low: 0.01
-          high: 100.0
-          log: true
+        model__alpha: {type: float, low: 0.01, high: 1000.0, log: true}
+
+      random_forest:
+        model__n_estimators: {type: int, low: 100, high: 500, log: true}
+        model__max_depth: {type: int, low: 3, high: 20}
+        model__min_samples_leaf: {type: int, low: 1, high: 100, log: true}
+        model__max_features: {type: categorical, choices: ["sqrt", 0.5, 1.0]}
+
+      adaboost:
+        model__estimator__max_depth: {type: int, low: 1, high: 8}
+        model__n_estimators: {type: int, low: 25, high: 400, log: true}
+        model__learning_rate: {type: float, low: 0.01, high: 1.0, log: true}
+        model__loss: {type: categorical, choices: ["linear", "square", "exponential"]}
+
+      xgboost:
+        model__n_estimators: {type: int, low: 50, high: 600, log: true}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: true}
+        model__max_depth: {type: int, low: 2, high: 8}
+        model__min_child_weight: {type: float, low: 1.0, high: 50.0, log: true}
+        model__subsample: {type: float, low: 0.5, high: 1.0}
+        model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
+        model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
+
+    # Parâmetros da seleção: usados conforme o método escolhido em feature_selection.method
+    feature_selection:
+      classification:
+        vote:  {select__min_votes: {type: int, low: 1, high: 3}}
+        kbest: {select__k: {type: int, low: 5, high: 40}}
+        model: {select__threshold: {type: categorical, choices: ["0.5*mean", "mean", "1.5*mean", "median"]}}
+        rfe:   {select__n_features_to_select: {type: int, low: 5, high: 40}}
+        l1:    {select__estimator__C: {type: float, low: 0.001, high: 1.0, log: true}}
+      regression:
+        vote:  {select__min_votes: {type: int, low: 1, high: 3}}
+        kbest: {select__k: {type: int, low: 5, high: 40}}
+        model: {select__threshold: {type: categorical, choices: ["0.5*mean", "mean", "1.5*mean", "median"]}}
+        rfe:   {select__n_features_to_select: {type: int, low: 5, high: 40}}
+        l1:    {select__estimator__alpha: {type: float, low: 0.1, high: 100.0, log: true}}
 
 
 outputs:

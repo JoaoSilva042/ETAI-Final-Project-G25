@@ -10,6 +10,7 @@ dependencies = [
     "pandas==2.2.3",
     "PyYAML==6.0.3",
     "scikit-learn==1.8.0",
+    "xgboost>=3.4.1",
 ]
 
 [dependency-groups]
