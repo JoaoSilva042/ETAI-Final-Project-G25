@@ -5,6 +5,8 @@ from src.data import load_data
 
 from src.cleaning import clean_dataset
 from src.feature_engineering import feature_engineering
+from src.split import split_dev_holdout, split_XY
+from src.train import train_task
 
 def load_config(path: str = "config.yaml") -> dict:
     with open(path, encoding="utf-8") as file:
@@ -27,7 +29,7 @@ def main():
     #fazer os mappings de valores com erros em categorias(data): -> data - config com mappings
     #tirar variáveis a mais(data): -> data - config com collumns_to_drop
     #limpar duplicados  data_duplicates(data): -> data -  config com id - limpamos agora porque duas linhas em que os valores missing têm placeholders diferentes, depois da limpeza ficam iguais
-
+    seed = config["project"]["seed"]
     cleaning_config = config["cleaning"]
     df_clean = clean_dataset(df, cleaning_config, is_train = True)
 
@@ -38,11 +40,23 @@ def main():
     print(df_eng.shape)
 
     #separar o X de y(data): -> X, Y_reg, Y_clas extra se houver - config com target
+    dev, holdout = split_dev_holdout(df_eng, config["validation"])
+    dev = dev.reset_index(drop = True)
+    holdout = holdout.reset_index(drop = True)
+    X_dev,y_reg_dev, y_class_dev,  extras_dev = split_XY(dev, config["columns"])
+    X_hd, y_reg_hd, y_class_hd, extras_hd = split_XY(holdout, config["columns"])
 
+    print("dev:", X_dev.shape, "| holdout:", X_hd.shape)
     #trancar o test temporal(X,Y, datas do teste) -> X_dev, Y_dev, X_test, Y_test - config com datas do teste final 
     #Pipelines para o modelo classificação e para o modelo regressão com preprocessing(feature engineering + imputing), feature selection e modelo
-  
+    reg_mask = (y_class_dev == 1) & (y_reg_dev.notna())
+    print("linhas de regressão:", reg_mask.sum() )
 
+    date_col = extras_dev[config["columns"]["extras"]["date"]]
+
+    results = {}
+    results["classification"] = train_task(X_dev, y_class_dev, date_col, config, "classification", seed)
+    results["regression"] = train_task(X_dev[reg_mask], y_reg_dev[reg_mask], date_col[reg_mask], config, "regression", seed)
     #para task em [classificação, regressão]:
         # X_task, Y_task = X, Y_clas - se task for regression: X - 1, Y_reg
         #resultado = train_task(X_task, Y_task, config, task) -> # train_task(X, y, config, task) -> {
@@ -101,3 +115,6 @@ def main():
     #    final_model = pipeline com best_params, treinado em X
 
     # 5. devolver o dicionário
+
+if __name__ == "__main__":
+    main()
