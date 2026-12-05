@@ -65,7 +65,8 @@ preprocessing:
     name: median            # median | mean | knn | iterative | iterative_rf
     params: {}              # knn -> {n_neighbors: 5} ; iterative -> {max_iter: 10}
   categorical_imputer: constant   # constant ("Missing") | most_frequent
-  scaler: robust            # standard | robust | none
+  scaler: robust    # standard | robust | none
+  categorical_scaler: standard          
   encoder: target           # onehot | ordinal | target (para as categóricas não ordinais)
   numeric_features:
     - "Total a Pagar" # preencher: incluir as features novas (rácios, sin/cos, year, *_was_missing)
@@ -115,7 +116,10 @@ preprocessing:
     - "document_series"  # preencher: payment_type, salesperson, ...
   ordinal_features: {}      # ex.: {tamanho: ["pequeno", "medio", "grande"]}  (só se a EDA encontrar)
 
-      
+anomaly:
+  enabled: true              # true liga o passo
+  method: isolation_forest       # isolation_forest | lof
+  n_neighbors: 20                # só no lof: maior do que o maior grupo de linhas idênticas
       
 
 

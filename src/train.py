@@ -10,6 +10,9 @@ import pandas as pd
 
 def selected_features(model):
     names = model.named_steps["prep"].get_feature_names_out()
+    if "anomaly" in model.named_steps:
+        names = model.named_steps["anomaly"].get_feature_names_out(names)
+
     if "select" not in model.named_steps:       # não há passo de seleção?
         return list(names)                    # então todas foram usadas
     mask =  model.named_steps["select"].get_support()                           # a máscara do selector
@@ -85,7 +88,7 @@ def train_task(X, y, dates, config, task, seed):
         fold_scores.append(score)
 
         fold_params.append(best_params)
-        
+
 
     final_splits = inner_splits(dates, v["holdout_start"], config)
     print("final inner:", [(len(a), len(b)) for a, b in final_splits])
