@@ -4,6 +4,7 @@ from src.models.factory import build_pipeline
 from src.tuning import tune, inner_splits
 from sklearn.metrics import get_scorer
 from sklearn.base import clone
+from sklearn.dummy import DummyClassifier, DummyRegressor
 
 import pandas as pd
 
@@ -31,6 +32,8 @@ def train_task(X, y, dates, config, task, seed):
     oof = []
 
     fold_features = []
+
+    floor_metrics = []
 
     metric_names = config["evaluation"]["metrics"][task]
     scorers = {name: get_scorer(name) for name in metric_names}
@@ -60,6 +63,15 @@ def train_task(X, y, dates, config, task, seed):
             y_pred = model.predict_proba(X_va)[:, 1]
         else:
             y_pred = model.predict(X_va)
+
+        if task == "classification":
+            dummy = DummyClassifier(strategy="most_frequent")
+        else:
+            dummy = DummyRegressor(strategy="mean")
+
+        
+        dummy.fit(X_tr,y_tr)
+        floor_metrics.append({name:s(dummy,X_va,y_va) for name, s in scorers.items()})
         
 
         oof.append(pd.DataFrame({
@@ -73,6 +85,7 @@ def train_task(X, y, dates, config, task, seed):
         fold_scores.append(score)
 
         fold_params.append(best_params)
+        
 
     final_splits = inner_splits(dates, v["holdout_start"], config)
     print("final inner:", [(len(a), len(b)) for a, b in final_splits])
@@ -85,4 +98,4 @@ def train_task(X, y, dates, config, task, seed):
 
 
     
-    return {"fold_scores": fold_scores, "fold_params": fold_params, "oof": pd.concat(oof, ignore_index=True), "fold_features": fold_features, "final_params": final_params, "final_model": final_model, "fold_metrics": fold_metrics}
+    return {"fold_scores": fold_scores, "fold_params": fold_params, "oof": pd.concat(oof, ignore_index=True), "fold_features": fold_features, "final_params": final_params, "final_model": final_model, "fold_metrics": fold_metrics, "floor_metrics": floor_metrics}
