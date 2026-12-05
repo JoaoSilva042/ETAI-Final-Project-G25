@@ -57,15 +57,17 @@ def main():
     results = {}
     results["classification"] = train_task(X_dev, y_class_dev, date_col, config, "classification", seed)
     results["regression"] = train_task(X_dev[reg_mask], y_reg_dev[reg_mask], date_col[reg_mask], config, "regression", seed)
-    #para task em [classificação, regressão]:
-        # X_task, Y_task = X, Y_clas - se task for regression: X - 1, Y_reg
-        #resultado = train_task(X_task, Y_task, config, task) -> # train_task(X, y, config, task) -> {
-        #     "fold_scores": ...,       # métricas de cada outer fold
-        #     "fold_params": ...,       # melhores hiperparâmetros por fold
-        #     "fold_features": ...,     # features escolhidas por fold
-        #     "final_model": ...,       # pipeline treinada no dev completo
-        # }
-        #guardar modelo
+    
+    for task, res in results.items():
+        print(f"\n--- {task} ---")
+        print(pd.DataFrame(res["fold_metrics"]))
+        print("fold_scores:", res["fold_scores"])
+
+    
+    final = results["classification"]["final_model"]
+
+    print(final.predict_proba(X_hd)[:5, 1])     # probabilidades das primeiras 5 compras do holdout
+
 
 
     # depois voltamos a treinar o modelo no dev completo e testamos na parte que demos holdout
