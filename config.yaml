@@ -201,5 +201,17 @@ tuning:
         l1:    {select__estimator__alpha: {type: float, low: 0.1, high: 100.0, log: true}}
 
 
+artifacts:
+  models_dir: artifacts/models
+  classifier_path: artifacts/models/classifier.joblib
+  regressor_path: artifacts/models/regressor.joblib
+  metadata_path: artifacts/models/metadata.json
+
 outputs:
   audit_summary: outputs/audit_summary.json
+  holdout_report: outputs/holdout_evaluation.json
+  holdout_predictions: outputs/holdout_predictions.csv
+  kaggle_submission: outputs/submission_kaggle.csv
+  test_regression_predictions: outputs/test_regression_predictions.csv
+  test_predictions_full: outputs/test_predictions_full.csv
+
