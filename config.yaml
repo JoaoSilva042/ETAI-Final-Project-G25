@@ -84,6 +84,7 @@ columns:
     date: purchase_date
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
+  amount: "Total a Pagar" #verificar
 
 
 
@@ -203,9 +204,8 @@ tuning:
 
 artifacts:
   models_dir: artifacts/models
-  classifier_path: artifacts/models/classifier.joblib
-  regressor_path: artifacts/models/regressor.joblib
-  metadata_path: artifacts/models/metadata.json
+  eval_variant: dev        # modelo treinado só no dev -> evaluate
+  predict_variant: full    # modelo reajustado em dev+holdout -> predict / Kaggle
 
 outputs:
   audit_summary: outputs/audit_summary.json
@@ -214,4 +214,5 @@ outputs:
   kaggle_submission: outputs/submission_kaggle.csv
   test_regression_predictions: outputs/test_regression_predictions.csv
   test_predictions_full: outputs/test_predictions_full.csv
+  figures_dir: outputs/figures
 
