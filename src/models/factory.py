@@ -9,7 +9,7 @@ from sklearn.random_projection import SparseRandomProjection
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
-from src.preprocessing import build_preprocessor
+from src.preprocessing import build_preprocessor, AnomalyScore
 from src.feature_selection import build_selector
 
 
@@ -75,9 +75,18 @@ def build_pipeline(X, config, task, seed):
     """preprocessing -> feature selection (opcional) -> modelo, tudo treinado por fold."""
     steps = [("prep", build_preprocessor(X, config["preprocessing"], seed))]
 
+    anomaly_cfg = config.get("anomaly", {})
+    if anomaly_cfg.get("enabled", False):
+        steps.append(("anomaly", AnomalyScore(
+            method= anomaly_cfg["method"],
+            n_neighbors= anomaly_cfg["n_neighbors"],
+            random_state= seed,
+        )))
+
     selector = build_selector(config["feature_selection"], task, seed)
     if selector is not None:
         steps.append(("select", selector))
+
 
     steps.append(("model", build_model(config["models"][task], task)))
     return Pipeline(steps)
