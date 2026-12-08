@@ -1,12 +1,21 @@
 import yaml
 import pandas as pd
+import warnings
 
 from src.data import load_data
+from datetime import datetime
+from sklearn.exceptions import ConvergenceWarning
 
 from src.cleaning import clean_dataset
 from src.feature_engineering import feature_engineering
 from src.split import split_dev_holdout, split_XY
-from src.train import train_task
+from src.train import train_task, choose_threshold
+from src.artifacts import update_metadata, save_task_model
+from src.results import save_scores
+
+
+warnings.filterwarnings("ignore", category=ConvergenceWarning)
+
 
 def load_config(path: str = "config.yaml") -> dict:
     with open(path, encoding="utf-8") as file:
@@ -63,10 +72,59 @@ def main():
         print(pd.DataFrame(res["fold_metrics"]))
         print("fold_scores:", res["fold_scores"])
 
-    
-    final = results["classification"]["final_model"]
+    #escolher o threshold para o F1
+    oof = results["classification"]["oof"]
+    threshold, best_f1 = choose_threshold(oof["y_true"], oof["y_pred"])
+    print(f"threshold = {threshold:.2f} | F1 = {best_f1:.3f}")
 
-    print(final.predict_proba(X_hd)[:5, 1])     # probabilidades das primeiras 5 compras do holdout
+    #guardar os modelos 
+    for task, res in results.items():
+        save_task_model(res["final_model"], task, config, "dev")
+
+    update_metadata(config, "dev", classification_threshold=threshold, expected_model_input_columns= list(X_dev.columns) )
+
+    #guardar os outputs de cada corrida num csv para comparações
+    run = datetime.now().strftime("%Y-%m-%d %H:%M")      # uma vez, para as duas linhas
+    prep = config["preprocessing"]
+    anomaly = config.get("anomaly", {})
+    rows = []
+
+    for task, res in results.items():
+        means = pd.DataFrame(res["fold_metrics"]).mean()
+        floor = pd.DataFrame(res["floor_metrics"]).mean()
+        model_cfg = config["models"][task]
+
+        row = {
+            "run": run,
+            "task": task,
+            "model": model_cfg["type"],
+            "log_target": model_cfg.get("log_target", False) if task == "regression" else "",
+            "imputer": prep["numeric_imputer"]["name"],
+            "imputer_params": str(prep["numeric_imputer"].get("params", {})),
+            "scaler": prep["scaler"],
+            "categorical_scaler": prep.get("categorical_scaler", ""),
+            "encoder": prep["encoder"],
+            "feature_selection": config["feature_selection"].get("method", "none"),
+            "anomaly": anomaly.get("method") if anomaly.get("enabled", False) else "none",
+            "n_trials": config["tuning"]["n_trials"],
+            "metric": config["tuning"]["metric"][task],
+            "final_params": str(res["final_params"]),
+        }
+
+        # os folds da métrica principal (para o teste estatístico entre corridas)
+        for i, score in enumerate(res["fold_scores"]):
+            row[f"fold_{i + 1}"] = score
+
+        # a média de cada métrica: do modelo, e do floor (dummy) ao lado
+        for name, value in means.items():
+            row[name] = value
+        for name, value in floor.items():
+            row[f"floor_{name}"] = value
+
+        rows.append(row)
+
+    save_scores(config["outputs"]["scoreboard"], rows)
+    print(f"Scoreboard: {len(rows)} linhas acrescentadas a {config['outputs']['scoreboard']}")
 
 
 

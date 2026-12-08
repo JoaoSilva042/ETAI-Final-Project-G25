@@ -5,6 +5,8 @@ from src.tuning import tune, inner_splits
 from sklearn.metrics import get_scorer
 from sklearn.base import clone
 from sklearn.dummy import DummyClassifier, DummyRegressor
+from sklearn.metrics import f1_score
+import numpy as np
 
 import pandas as pd
 
@@ -102,3 +104,12 @@ def train_task(X, y, dates, config, task, seed):
 
     
     return {"fold_scores": fold_scores, "fold_params": fold_params, "oof": pd.concat(oof, ignore_index=True), "fold_features": fold_features, "final_params": final_params, "final_model": final_model, "fold_metrics": fold_metrics, "floor_metrics": floor_metrics}
+
+
+
+
+def choose_threshold(y_true, y_prob):
+    thresholds = np.arange(0.05, 0.96, 0.01)
+    scores = [f1_score((y_prob >= t).astype(int), y_true) for t in thresholds]       
+    best = np.argmax(scores)                             
+    return float(thresholds[best]), float(scores[best])

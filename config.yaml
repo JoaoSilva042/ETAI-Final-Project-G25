@@ -256,19 +256,17 @@ artifacts:
 
 outputs:
   audit_summary: outputs/audit_summary.json
-<<<<<<< HEAD
   holdout_report: outputs/holdout_evaluation.json
   holdout_predictions: outputs/holdout_predictions.csv
   kaggle_submission: outputs/submission_kaggle.csv
   test_regression_predictions: outputs/test_regression_predictions.csv
   test_predictions_full: outputs/test_predictions_full.csv
   figures_dir: outputs/figures
+  scoreboard: outputs/runs.csv
 
-=======
 
 
 evaluation:
   metrics:
     classification: [roc_auc, f1, accuracy, precision, recall, average_precision]
     regression: [neg_root_mean_squared_error, neg_mean_absolute_error, r2]
->>>>>>> main
