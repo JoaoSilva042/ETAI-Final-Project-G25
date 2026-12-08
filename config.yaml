@@ -65,14 +65,61 @@ preprocessing:
     name: median            # median | mean | knn | iterative | iterative_rf
     params: {}              # knn -> {n_neighbors: 5} ; iterative -> {max_iter: 10}
   categorical_imputer: constant   # constant ("Missing") | most_frequent
-  scaler: robust            # standard | robust | none
+  scaler: robust    # standard | robust | none
+  categorical_scaler: standard          
   encoder: target           # onehot | ordinal | target (para as categóricas não ordinais)
-
-  numeric_features: []      # preencher: incluir as features novas (rácios, sin/cos, year, *_was_missing)
-  categorical_features: []  # preencher: payment_type, salesperson, ...
+  numeric_features:
+    - "Total a Pagar" # preencher: incluir as features novas (rácios, sin/cos, year, *_was_missing)
+    - "Total Bruto"
+    - "Total Liquido"
+    - "Total Imp_"
+    - "Total Portes"
+    - "Total Desc_ Global"
+    - "Total Desc_ Linha"
+    - "Custo"
+    - "N_ Detalhes"
+    - "invoice_count_current_purchase"
+    - "days_since_previous_purchase"
+    - "customer_tenure_days"
+    - "prior_purchase_count"
+    - "prior_total_spend"
+    - "prior_mean_purchase_value"
+    - "prior_std_purchase_value"
+    - "prior_min_purchase_value"
+    - "prior_max_purchase_value"
+    - "prior_mean_gap_days"
+    - "prior_std_gap_days"
+    - "purchase_count_30d"
+    - "spend_30d"
+    - "purchase_count_90d"
+    - "spend_90d"
+    - "purchase_count_180d"
+    - "spend_180d"
+    - "purchase_count_365d"
+    - "spend_365d"
+    - "random_noise"
+    # features criadas no feature engineering
+    - "shipping_ratio"
+    - "tax_ratio"
+    - "price_vs_mean"
+    - "month_sin"
+    - "month_cos"
+    - "dayofweek_sin"
+    - "dayofweek_cos"
+    - "year"
+  categorical_features:
+    - "payment_type"
+    - "salesperson"
+    - "commercial_zone"
+    - "transport_method"
+    - "warehouse"
+    - "document_series"  # preencher: payment_type, salesperson, ...
   ordinal_features: {}      # ex.: {tamanho: ["pequeno", "medio", "grande"]}  (só se a EDA encontrar)
 
-      
+anomaly:
+  enabled: true              # true liga o passo
+  method: isolation_forest       # isolation_forest | lof
+  n_neighbors: 20                # só no lof: maior do que o maior grupo de linhas idênticas
       
 
 
@@ -90,7 +137,7 @@ columns:
 
 models:
   classification:
-    type: xgboost        # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
+    type: logistic_regression        # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
     params: {}
   regression:
     type: ridge          # dummy | ridge | random_forest | adaboost | xgboost
@@ -98,7 +145,7 @@ models:
     log_target: false    # true: treina em log(1 + gasto)
 
 feature_selection:
-  method: none           # none | vote | kbest | model | l1 | rfe
+  method: kbest           # none | vote | kbest | model | l1 | rfe
   params: {}             # vote: {min_votes: 2} | kbest: {k: 20} | model: {threshold: mean} | l1: {strength: 0.01} | rfe: {n_features: 20}
 
 
@@ -123,7 +170,7 @@ validation:
 
 
 tuning:
-  n_trials: 30
+  n_trials: 2
   seed: 42
   metric:
     classification: roc_auc                        # decisão B: o threshold para o F1 escolhe-se depois
@@ -209,6 +256,7 @@ artifacts:
 
 outputs:
   audit_summary: outputs/audit_summary.json
+<<<<<<< HEAD
   holdout_report: outputs/holdout_evaluation.json
   holdout_predictions: outputs/holdout_predictions.csv
   kaggle_submission: outputs/submission_kaggle.csv
@@ -216,3 +264,11 @@ outputs:
   test_predictions_full: outputs/test_predictions_full.csv
   figures_dir: outputs/figures
 
+=======
+
+
+evaluation:
+  metrics:
+    classification: [roc_auc, f1, accuracy, precision, recall, average_precision]
+    regression: [neg_root_mean_squared_error, neg_mean_absolute_error, r2]
+>>>>>>> main
