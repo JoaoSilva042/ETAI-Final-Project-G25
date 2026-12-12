@@ -9,6 +9,34 @@ data:
   sample_submission: data/raw/sample_submission.csv
 
 
+tasks:
+  classification:
+    model: {type: logistic_regression, params: {}}   # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
+    metric: roc_auc                                  # decisão B: o threshold do F1 escolhe-se depois
+    tune: true                                       # false: usa os params acima, sem Optuna
+    preprocessing:
+      numeric_imputer: {name: median, params: {}}    # median | mean | knn | iterative | iterative_rf
+      categorical_imputer: constant                  # constant | most_frequent
+      scaler: robust                                 # standard | robust | none
+      categorical_scaler: standard
+      encoder: target                                # onehot | ordinal | target
+    anomaly: {enabled: false, method: isolation_forest, n_neighbors: 20}   # isolation_forest | lof
+    feature_selection: {enabled: true, method: kbest, params: {}}          # vote | kbest | model | l1 | rfe
+
+  regression:
+    model: {type: ridge, params: {}, log_target: false}   # dummy | ridge | random_forest | adaboost | xgboost
+    metric: neg_root_mean_squared_error
+    tune: true
+    preprocessing:
+      numeric_imputer: {name: median, params: {}}
+      categorical_imputer: constant
+      scaler: robust
+      categorical_scaler: standard
+      encoder: target
+    anomaly: {enabled: false, method: isolation_forest, n_neighbors: 20}
+    feature_selection: {enabled: true, method: kbest, params: {}}
+
+
 cleaning:
   placeholder_tokens:
     - "-"
@@ -61,13 +89,7 @@ feature_engineering:
 
 
 preprocessing:
-  numeric_imputer:
-    name: median            # median | mean | knn | iterative | iterative_rf
-    params: {}              # knn -> {n_neighbors: 5} ; iterative -> {max_iter: 10}
-  categorical_imputer: constant   # constant ("Missing") | most_frequent
-  scaler: robust    # standard | robust | none
-  categorical_scaler: standard          
-  encoder: target           # onehot | ordinal | target (para as categóricas não ordinais)
+
   numeric_features:
     - "Total a Pagar" # preencher: incluir as features novas (rácios, sin/cos, year, *_was_missing)
     - "Total Bruto"
@@ -116,11 +138,7 @@ preprocessing:
     - "document_series"  # preencher: payment_type, salesperson, ...
   ordinal_features: {}      # ex.: {tamanho: ["pequeno", "medio", "grande"]}  (só se a EDA encontrar)
 
-anomaly:
-  enabled: true              # true liga o passo
-  method: isolation_forest       # isolation_forest | lof
-  n_neighbors: 20                # só no lof: maior do que o maior grupo de linhas idênticas
-      
+
 
 
 
@@ -135,18 +153,9 @@ columns:
 
 
 
-models:
-  classification:
-    type: logistic_regression        # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
-    params: {}
-  regression:
-    type: ridge          # dummy | ridge | random_forest | adaboost | xgboost
-    params: {}
-    log_target: false    # true: treina em log(1 + gasto)
 
-feature_selection:
-  method: kbest           # none | vote | kbest | model | l1 | rfe
-  params: {}             # vote: {min_votes: 2} | kbest: {k: 20} | model: {threshold: mean} | l1: {strength: 0.01} | rfe: {n_features: 20}
+
+
 
 
 
@@ -172,9 +181,6 @@ validation:
 tuning:
   n_trials: 2
   seed: 42
-  metric:
-    classification: roc_auc                        # decisão B: o threshold para o F1 escolhe-se depois
-    regression: neg_root_mean_squared_error        # RMSE (com sinal negativo, para "maior = melhor")
 
   search_spaces:
     classification:

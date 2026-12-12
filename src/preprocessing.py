@@ -108,12 +108,12 @@ def check_feature_lists(X, prep_config):
         print(f"Columns in the config but not in the data: {missing}")
 
 
-def build_preprocessor(X, prep_config, seed):
-    check_feature_lists(X, prep_config)
-    numeric = [c for c in prep_config["numeric_features"] if c in X]
-    categorical = [c for c in prep_config["categorical_features"] if c in X]
-    ordinal = {c: order for c, order in prep_config.get("ordinal_features", {}).items() if c in X}
-
+def build_preprocessor(X, features, prep_config, seed):
+    check_feature_lists(X, features)
+    numeric = [c for c in features["numeric_features"] if c in X]
+    categorical = [c for c in features["categorical_features"] if c in X]
+    ordinal = {c: order for c, order in features.get("ordinal_features", {}).items() if c in X}
+    
     # Numéricas: com o KNN escala-se primeiro (distâncias); com os outros, imputa-se primeiro
     imputer = build_numeric_imputer(prep_config["numeric_imputer"], seed)
     scaler = build_scaler(prep_config["scaler"])

@@ -85,14 +85,15 @@ def main():
 
     #guardar os outputs de cada corrida num csv para comparações
     run = datetime.now().strftime("%Y-%m-%d %H:%M")      # uma vez, para as duas linhas
-    prep = config["preprocessing"]
-    anomaly = config.get("anomaly", {})
     rows = []
 
     for task, res in results.items():
+        task_cfg = config["tasks"][task]
+        prep, anomaly, sel, model_cfg = (task_cfg["preprocessing"], task_cfg["anomaly"],
+                                         task_cfg["feature_selection"], task_cfg["model"])
         means = pd.DataFrame(res["fold_metrics"]).mean()
         floor = pd.DataFrame(res["floor_metrics"]).mean()
-        model_cfg = config["models"][task]
+        
 
         row = {
             "run": run,
@@ -104,11 +105,11 @@ def main():
             "scaler": prep["scaler"],
             "categorical_scaler": prep.get("categorical_scaler", ""),
             "encoder": prep["encoder"],
-            "feature_selection": config["feature_selection"].get("method", "none"),
-            "anomaly": anomaly.get("method") if anomaly.get("enabled", False) else "none",
-            "n_trials": config["tuning"]["n_trials"],
-            "metric": config["tuning"]["metric"][task],
-            "final_params": str(res["final_params"]),
+            "feature_selection": sel["method"] if sel["enabled"] else "none",
+            "anomaly": anomaly["method"] if anomaly["enabled"] else "none",
+            "tuned": task_cfg["tune"],
+            "n_trials": config["tuning"]["n_trials"] if task_cfg["tune"] else 0,
+            "metric": task_cfg["metric"],
         }
 
         # os folds da métrica principal (para o teste estatístico entre corridas)

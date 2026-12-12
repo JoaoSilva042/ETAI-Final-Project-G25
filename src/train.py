@@ -28,7 +28,7 @@ def train_task(X, y, dates, config, task, seed):
                                     v["outer"]["validation_months"], v["horizon_days"])
     pipeline = build_pipeline(X, config, task, seed)
 
-    scorer = get_scorer(config["tuning"]["metric"][task])
+    scorer = get_scorer(config["tasks"][task]["metric"])
 
     fold_scores, fold_params = [], []
 
