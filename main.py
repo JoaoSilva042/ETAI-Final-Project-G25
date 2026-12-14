@@ -1,4 +1,4 @@
-import yaml
+import argparse
 import pandas as pd
 import warnings
 
@@ -9,46 +9,51 @@ from sklearn.exceptions import ConvergenceWarning
 from src.cleaning import clean_dataset
 from src.feature_engineering import feature_engineering
 from src.split import split_dev_holdout, split_XY
-from src.train import train_task, choose_threshold
+from src.train import train_task, train_full, choose_threshold
 from src.artifacts import update_metadata, save_task_model
 from src.results import save_scores
+from src.utils import load_config, resolve_path
 
 
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 
-def load_config(path: str = "config.yaml") -> dict:
-    with open(path, encoding="utf-8") as file:
-        return yaml.safe_load(file)
+def parse_args():
+    parser = argparse.ArgumentParser(description="ETAI 2026/27: model training and comparison.")
+    parser.add_argument("--final", action="store_true",
+                        help="Final run: evaluate the dev model on the holdout (only once) and train the full version.")
+    return parser.parse_args()
+
 
 def main():
+    args = parse_args()
 
-    #load do config função load_config(path): -> config dict
+    # load the config with load_config(path): -> config dict
 
     config = load_config()
 
-    #load data config[data]: -> dataset - config com data
+    # load the data from config[data]: -> dataset
     
-    df = load_data(config["data"]["train"])
+    df = load_data(str(resolve_path(config["data"]["train"])))
 
     print(df.shape)
 
-    #transforamar missing_values/placeholder_missing em Nan - config com placeholder tokens
-    #limpar erros de valores impossiveis para nan(data): -> data - config com regras para colunas
-    #fazer os mappings de valores com erros em categorias(data): -> data - config com mappings
-    #tirar variáveis a mais(data): -> data - config com collumns_to_drop
-    #limpar duplicados  data_duplicates(data): -> data -  config com id - limpamos agora porque duas linhas em que os valores missing têm placeholders diferentes, depois da limpeza ficam iguais
+    # turn missing-value placeholders into NaN - config: placeholder tokens
+    # turn impossible values into NaN: -> data - config: rules per column
+    # map misspelled values to canonical categories: -> data - config: mappings
+    # drop unneeded variables: -> data - config: columns_to_drop
+    # drop duplicates: -> data - config: id - done now because two rows whose missing values use different placeholders become identical after cleaning
     seed = config["project"]["seed"]
     cleaning_config = config["cleaning"]
     df_clean = clean_dataset(df, cleaning_config, is_train = True)
 
     print(df_clean.shape)
-    #fazer feature engineering(data) -> data - config com features a fazer + categorical e numerical - ver como fazemos isto, só podemos fazer aqui features que não aprendam com os dados
+    # feature engineering: -> data - config: features to create + categorical and numerical lists - only features that do not learn from the data can be created here
     engineering_config = config["feature_engineering"]
     df_eng = feature_engineering(df_clean, engineering_config )
     print(df_eng.shape)
 
-    #separar o X de y(data): -> X, Y_reg, Y_clas extra se houver - config com target
+    # split X from the targets: -> X, Y_reg, Y_class and extras if any - config: targets
     dev, holdout = split_dev_holdout(df_eng, config["validation"])
     dev = dev.reset_index(drop = True)
     holdout = holdout.reset_index(drop = True)
@@ -56,8 +61,8 @@ def main():
     X_hd, y_reg_hd, y_class_hd, extras_hd = split_XY(holdout, config["columns"])
 
     print("dev:", X_dev.shape, "| holdout:", X_hd.shape)
-    #trancar o test temporal(X,Y, datas do teste) -> X_dev, Y_dev, X_test, Y_test - config com datas do teste final 
-    #Pipelines para o modelo classificação e para o modelo regressão com preprocessing(feature engineering + imputing), feature selection e modelo
+    # lock the temporal test (X, Y, test dates) -> X_dev, Y_dev, X_test, Y_test - config: final test dates 
+    # Pipelines for the classification and regression models: preprocessing (feature engineering + imputing), feature selection and model
     reg_mask = (y_class_dev == 1) & (y_reg_dev.notna())
     print("linhas de regressão:", reg_mask.sum() )
 
@@ -72,19 +77,19 @@ def main():
         print(pd.DataFrame(res["fold_metrics"]))
         print("fold_scores:", res["fold_scores"])
 
-    #escolher o threshold para o F1
+    # choose the threshold for the F1
     oof = results["classification"]["oof"]
     threshold, best_f1 = choose_threshold(oof["y_true"], oof["y_pred"])
     print(f"threshold = {threshold:.2f} | F1 = {best_f1:.3f}")
 
-    #guardar os modelos 
+    # save the models
     for task, res in results.items():
         save_task_model(res["final_model"], task, config, "dev")
 
     update_metadata(config, "dev", classification_threshold=threshold, expected_model_input_columns= list(X_dev.columns) )
 
-    #guardar os outputs de cada corrida num csv para comparações
-    run = datetime.now().strftime("%Y-%m-%d %H:%M")      # uma vez, para as duas linhas
+    # save the outputs of each run in a csv for comparisons
+    run = datetime.now().strftime("%Y-%m-%d %H:%M")      # once, for both rows
     rows = []
 
     for task, res in results.items():
@@ -112,11 +117,11 @@ def main():
             "metric": task_cfg["metric"],
         }
 
-        # os folds da métrica principal (para o teste estatístico entre corridas)
+        # the folds of the main metric (for the statistical test between runs)
         for i, score in enumerate(res["fold_scores"]):
             row[f"fold_{i + 1}"] = score
 
-        # a média de cada métrica: do modelo, e do floor (dummy) ao lado
+        # the mean of each metric: for the model, with the floor (dummy) next to it
         for name, value in means.items():
             row[name] = value
         for name, value in floor.items():
@@ -124,58 +129,64 @@ def main():
 
         rows.append(row)
 
-    save_scores(config["outputs"]["scoreboard"], rows)
+    save_scores(str(resolve_path(config["outputs"]["scoreboard"])), rows)
     print(f"Scoreboard: {len(rows)} linhas acrescentadas a {config['outputs']['scoreboard']}")
 
-
-
-    # depois voltamos a treinar o modelo no dev completo e testamos na parte que demos holdout
-
-    # aqui o config vai ter que ter os search spaces para cada modelo, os métodos de imputation para cada tipo de variavel, os scalers, o modelo ativo para classificação e o de regressão 
-    #, tem que ter alguma menção de onde começam e acabam os folds, seja os inner como os outer, a selection metric e as outras metricas
-
-    # no final guardamos os melhores modelos - o config tem que ter o path para guardar os modelos 
+    # final run: only after the dev models and the metadata have been saved
+    if args.final:
+        from src.evaluate import evaluate_holdout
+        evaluate_holdout()                                 # 1) holdout, only once, with the dev model
+        train_full(config, dev, holdout, results, seed)    # 2) full version for Kaggle and the client
 
 
 
+    # then we retrain the model on the whole dev set and test it on the part we held out
+
+    # here the config must hold the search spaces for each model, the imputation methods for each variable type, the scalers, the active classification and regression models
+    # it must also say where the folds start and end (inner and outer), the selection metric and the other metrics
+
+    # at the end we save the best models - the config must hold the path to save them
 
 
-    #notas:
-      #Para cada pipline:
-       # """para cada outer fold (3):
+
+
+
+    # notes:
+      # For each pipeline:
+       # """for each outer fold (3):
             #outer_train, outer_val = ...
-            #Optuna: para cada trial
-                #testa uns hiperparâmetros
-                #score do trial = média nos 3 inner folds (que estão DENTRO do outer_train)
-            #melhores hiperparâmetros → treina no outer_train completo
-            #avalia no outer_val → 1 score
-        #média dos 3 scores do outer = estimativa honesta"""
+            #Optuna: for each trial
+                #tries some hyperparameters
+                #trial score = mean over the 3 inner folds (which are INSIDE outer_train)
+            #best hyperparameters -> train on the whole outer_train
+            #evaluate on outer_val -> 1 score
+        #mean of the 3 outer scores = honest estimate"""
 
     #def train_task(X, y, config, task):
-    # 0. ler a parte da config desta tarefa
-    #    task_cfg = config[task]   -> modelo, search space, métricas, selection_metric
+    # 0. read the part of the config for this task
+    #    task_cfg = config[task]   -> model, search space, metrics, selection_metric
 
-    # 1. construir a pipeline (por treinar)
-    #    build_pipeline(config, task) -> Pipeline(preprocessing -> selection -> modelo)
+    # 1. build the pipeline (not yet fitted)
+    #    build_pipeline(config, task) -> Pipeline(preprocessing -> selection -> model)
 
-    # 2. criar os splitters
+    # 2. create the splitters
     #    outer_cv = TimeSeriesSplit(n_splits = config[...]["outer_splits"])
     #    inner_cv = TimeSeriesSplit(n_splits = config[...]["inner_splits"])
 
-    # 3. NESTED CV — estimativa honesta
-    #    para cada (train_idx, val_idx) em outer_cv.split(X):
+    # 3. NESTED CV - honest estimate
+    #    for each (train_idx, val_idx) in outer_cv.split(X):
     #        X_tr, y_tr = X[train_idx], y[train_idx]
     #        X_val, y_val = X[val_idx], y[val_idx]
     #
     #        best_params = tune(pipeline, X_tr, y_tr, inner_cv, search_space, n_trials)
-    #        modelo = pipeline com best_params, treinado em X_tr
-    #        guardar: scores em X_val, best_params, features escolhidas, previsões de X_val
+    #        model = pipeline with best_params, fitted on X_tr
+    #        save: scores on X_val, best_params, selected features, predictions on X_val
 
-    # 4. MODELO FINAL
-    #    best_params = tune(pipeline, X, y, inner_cv, ...)   # agora no dev completo
-    #    final_model = pipeline com best_params, treinado em X
+    # 4. FINAL MODEL
+    #    best_params = tune(pipeline, X, y, inner_cv, ...)   # now on the whole dev set
+    #    final_model = pipeline with best_params, fitted on X
 
-    # 5. devolver o dicionário
+    # 5. return the dictionary
 
 if __name__ == "__main__":
     main()

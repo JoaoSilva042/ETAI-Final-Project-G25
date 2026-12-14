@@ -6,19 +6,23 @@ from sklearn.metrics import get_scorer
 from sklearn.base import clone
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.metrics import f1_score
+import json
 import numpy as np
 
 import pandas as pd
+
+from src.artifacts import save_task_model, update_metadata, variant_dir
+from src.split import split_XY
 
 def selected_features(model):
     names = model.named_steps["prep"].get_feature_names_out()
     if "anomaly" in model.named_steps:
         names = model.named_steps["anomaly"].get_feature_names_out(names)
 
-    if "select" not in model.named_steps:       # não há passo de seleção?
-        return list(names)                    # então todas foram usadas
-    mask =  model.named_steps["select"].get_support()                           # a máscara do selector
-    return list(names[mask])                       # só os nomes onde a máscara é True
+    if "select" not in model.named_steps:       # is there no selection step?
+        return list(names)                    # then all features were used
+    mask =  model.named_steps["select"].get_support()                           # the selector's mask
+    return list(names[mask])                       # only the names where the mask is True
 
 def train_task(X, y, dates, config, task, seed):
     v = config["validation"]
@@ -110,6 +114,32 @@ def train_task(X, y, dates, config, task, seed):
 
 def choose_threshold(y_true, y_prob):
     thresholds = np.arange(0.05, 0.96, 0.01)
-    scores = [f1_score((y_prob >= t).astype(int), y_true) for t in thresholds]       
+    scores = [f1_score(y_true, (y_prob >= t).astype(int)) for t in thresholds]       
     best = np.argmax(scores)                             
     return float(thresholds[best]), float(scores[best])
+
+
+def train_full(config, dev, holdout, results, seed):
+    # Refit each task on dev + holdout, with the same parameters, and save the "full" variant
+    full = pd.concat([dev, holdout], ignore_index=True)
+    X, y_reg, y_cls, _ = split_XY(full, config["columns"])
+
+    # The threshold and the expected columns are the dev ones: copy the metadata
+    dev_meta = json.loads((variant_dir(config, "dev") / "metadata.json").read_text(encoding="utf-8"))
+
+    for task in ("classification", "regression"):
+        if task == "classification":
+            X_t, y_t = X, y_cls
+        else:
+            mask = (y_cls == 1) & y_reg.notna()  # only customers who returned and have a known spend, as in dev
+            X_t, y_t = X[mask], y_reg[mask]
+
+        if list(X_t.columns) != dev_meta["expected_model_input_columns"]:
+            raise ValueError("Full-data columns differ from the dev columns.")
+
+        model = build_pipeline(X_t, config, task, seed).set_params(**results[task]["final_params"])
+        model.fit(X_t, y_t)
+        save_task_model(model, task, config, "full")
+        print(f"[{task}] full model fitted on {len(X_t)} rows")
+
+    update_metadata(config, "full", **{k: v for k, v in dev_meta.items() if k != "library_versions"})
