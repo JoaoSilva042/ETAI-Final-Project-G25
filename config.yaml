@@ -24,6 +24,105 @@ cleaning:
     
     capital_gain:
       min: 0
+<<<<<<< HEAD
+=======
+
+    # Positive Integer Variables
+    "N_ Detalhes":
+      min: 1
+      integer: true
+
+    invoice_count_current_purchase:
+      min: 1
+      integer: true
+    
+    # Non-Negative Integer Variables
+    days_since_previous_purchase:
+      min: 0
+      integer: true
+
+    customer_tenure_days:
+      min: 0
+      integer: true
+
+    prior_purchase_count:
+      min: 0
+      integer: true
+
+    purchase_count_30d:
+      min: 0
+      integer: true
+
+    purchase_count_90d:
+      min: 0
+      integer: true
+
+    purchase_count_180d:
+      min: 0
+      integer: true
+
+    purchase_count_365d:
+      min: 0
+      integer: true
+    
+    # Non-Negative Variables
+    "Total a Pagar":
+      min: 0
+
+    "Total Bruto":
+      min: 0
+
+    "Total Liquido":
+      min: 0
+
+    "Total Imp_":
+      min: 0
+
+    "Total Portes":
+      min: 0
+
+    "Total Desc_ Global":
+      min: 0
+
+    "Total Desc_ Linha":
+      min: 0
+
+    "Custo":
+      min: 0
+
+    prior_total_spend:
+      min: 0
+
+    prior_mean_purchase_value:
+      min: 0
+
+    prior_std_purchase_value:
+      min: 0
+
+    prior_min_purchase_value:
+      min: 0
+
+    prior_max_purchase_value:
+      min: 0
+
+    prior_mean_gap_days:
+      min: 0
+
+    prior_std_gap_days:
+      min: 0
+
+    spend_30d:
+      min: 0
+
+    spend_90d:
+      min: 0
+
+    spend_180d:
+      min: 0
+
+    spend_365d:
+      min: 0
+>>>>>>> e9c90cd (Update cleaning configuration)
     
   canonical_categories:
     zona:
