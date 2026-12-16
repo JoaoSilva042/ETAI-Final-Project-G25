@@ -1,4 +1,12 @@
-"""Adapted from ETAI 14_explanations, sections 3–9."""
+"""
+Explanations of a fitted pipeline: which features drive it overall (permutation importance and
+SHAP, `explain_global`) and why one person got their probability (SHAP and LIME, `explain_rows`).
+
+Permutation importance and LIME work on the original columns (they call the whole pipeline);
+SHAP works on the features as the model receives them, after preprocessing, the anomaly score
+and feature selection. With target encoding, every original column is still one feature.
+"""
+
 import os
 import matplotlib
 matplotlib.use("Agg")

@@ -28,3 +28,6 @@ tzdata==2026.6
     # via
     #   pandas
     #   python-dateutil
+shap
+lime
+matplotlib

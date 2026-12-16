@@ -355,3 +355,14 @@ evaluation:
   metrics:
     classification: [roc_auc, f1, accuracy, precision, recall, average_precision]
     regression: [neg_root_mean_squared_error, neg_mean_absolute_error, r2]
+
+# Explanations of the final model, saved to results/explain_<run>/: permutation importance and
+# SHAP (global), and a SHAP waterfall + LIME plot for each development-set person listed in ids.
+explain:
+  enabled: true
+  n_rows: 1000                                      # development rows SHAP explains for the global plots
+  n_background: 100                                 # rows that define "the average person" for SHAP
+  n_repeats: 5                                      # permutation importance: shuffles per column and fold
+  lime_num_features: 5                              # features LIME's local linear model may use
+  random_state: 42
+  ids: [10000000, 10000001]                         # values of diagnostics.id_column; TEM QUE SE TESTAR NOVOS NO FINAL!!!!!!!
