@@ -1,4 +1,5 @@
 import numpy as np
+from functools import partial
 from sklearn.base import BaseEstimator
 from sklearn.feature_selection import (SelectorMixin, SelectKBest, SelectFromModel, RFE,
                                        mutual_info_classif, mutual_info_regression)
@@ -63,7 +64,7 @@ def build_selector(sel_config, task, seed):
     if name == "kbest":
         # Filter: as k features com mais informação mútua com o target (sem modelo)
         score = mutual_info_classif if task == "classification" else mutual_info_regression
-        return SelectKBest(score_func=score, k=p.get("k", 20))
+        return SelectKBest(score_func=partial(score, random_state=seed), k=p.get("k", 20))
     if name == "model":
         # Embedded: importância de uma random forest acima do limiar ("mean", "median", "1.5*mean"...)
         return SelectFromModel(_forest(task, seed), threshold=p.get("threshold", "mean"))
