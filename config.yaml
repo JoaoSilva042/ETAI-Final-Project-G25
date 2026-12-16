@@ -150,6 +150,7 @@ columns:
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
   amount: "Total a Pagar" #verificar
+  prior_purchase_count: prior_purchase_count   # 0 -> cliente novo (client.py)
 
 
 

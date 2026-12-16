@@ -67,7 +67,7 @@ def load_artifacts(config: dict, variant: str) -> tuple[object, object, dict]:
     meta_path = folder / "metadata.json"
     for p in (clf_path, reg_path, meta_path):
         if not p.is_file():
-            raise FileNotFoundError(f"Missing artifact: {p}. Run training first: python main.py train")
+            raise FileNotFoundError(f"Missing artifact: {p}. Run training first: python main.py --final")
 
     metadata = json.loads(meta_path.read_text(encoding="utf-8"))
     saved = metadata.get("library_versions", {}).get("scikit-learn")

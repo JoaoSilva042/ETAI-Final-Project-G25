@@ -1,7 +1,6 @@
 # Inferência em batch (test.csv) e previsão unitária para a interface de cliente.
 from __future__ import annotations
 
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -103,138 +102,46 @@ def run_batch_prediction(config_path=None, input_csv=None, variant=None) -> dict
 
 
 # ----------------------------------------------------------------------------------------------
-# Interface de cliente: uma compra nova
+# Interface de cliente: uma compra nova, no mesmo formato do test.csv
 # ----------------------------------------------------------------------------------------------
 
-@lru_cache(maxsize=1)
-def _load_history(train_path: str) -> pd.DataFrame:
-    # Histórico de compras (train.csv bruto) ordenado por cliente e data; lido uma só vez
-    df = pd.read_csv(train_path, low_memory=False)
-    df["_dt"] = pd.to_datetime(df["purchase_date"], errors="coerce")
-    df = df.dropna(subset=["_dt", "customer_id"])
-    return df.sort_values(["customer_id", "_dt", "ID"]).reset_index(drop=True)
+def load_single_purchase(config, input_path=None, row_id=None) -> pd.DataFrame:
+    # Devolve UMA linha "crua": de um ficheiro (csv/json) ou de um ID do test.csv
+    if input_path:
+        path = resolve_path(input_path)
+        df = pd.read_json(path) if path.suffix == ".json" else load_data(str(path))
+        if len(df) != 1:
+            raise ValueError(f"{path} must have exactly 1 purchase; it has {len(df)}.")
+        return df
+
+    id_col = config["columns"]["extras"]["row_id"]
+    df_test = load_data(str(resolve_path(config["data"]["test"])))
+    row = df_test[df_test[id_col] == row_id]
+    if row.empty:
+        raise ValueError(f"{id_col} {row_id} not found in {config['data']['test']}.")
+    return row.reset_index(drop=True)
 
 
-def _num(x, default=np.nan) -> float:
-    return float(x) if pd.notna(x) else default
-
-
-def _new_customer_features() -> dict:
-    # Cliente sem compras anteriores: contagens e gastos a 0, o resto fica NaN (o imputer trata)
-    return {
-        "days_since_previous_purchase": np.nan, "customer_tenure_days": 0.0,
-        "prior_purchase_count": 0.0, "prior_total_spend": 0.0,
-        "prior_mean_purchase_value": np.nan, "prior_std_purchase_value": np.nan,
-        "prior_min_purchase_value": np.nan, "prior_max_purchase_value": np.nan,
-        "prior_mean_gap_days": np.nan, "prior_std_gap_days": np.nan,
-        **{f"{k}_{w}d": 0.0 for w in (30, 90, 180, 365) for k in ("purchase_count", "spend")},
-    }
-
-
-def _returning_customer_features(hist: pd.DataFrame, purchase_date: pd.Timestamp, amount_col: str) -> dict:
-    # Atualiza as features a partir da ÚLTIMA compra conhecida do cliente (âncora).
-    # O train.csv não tem todo o histórico real de cada cliente, por isso recontar as compras
-    # daria valores diferentes dos usados no treino; ancorar na última linha mantém-nos coerentes.
-    last = hist.iloc[-1]
-    gap = float((purchase_date - last["_dt"]).days)
-    last_amount = _num(last[amount_col], 0.0)
-
-    # Se a âncora tiver NaN, recorre-se ao que se consegue calcular com as linhas do ficheiro
-    count = _num(last["prior_purchase_count"], float(len(hist) - 1)) + 1
-    total = _num(last["prior_total_spend"], float(hist[amount_col].iloc[:-1].sum())) + last_amount
-    tenure = _num(last["customer_tenure_days"], float((last["_dt"] - hist["_dt"].iloc[0]).days)) + gap
-
-    feats = {
-        "days_since_previous_purchase": gap,
-        "customer_tenure_days": tenure,
-        "prior_purchase_count": count,
-        "prior_total_spend": total,
-        "prior_mean_purchase_value": total / count,
-        "prior_std_purchase_value": _num(last["prior_std_purchase_value"]),  # aproximação
-        "prior_min_purchase_value": min(_num(last["prior_min_purchase_value"], last_amount), last_amount),
-        "prior_max_purchase_value": max(_num(last["prior_max_purchase_value"], last_amount), last_amount),
-        "prior_mean_gap_days": (tenure - gap) / (count - 1) if count > 1 else np.nan,
-        "prior_std_gap_days": _num(last["prior_std_gap_days"]),  # aproximação
-    }
-    # Janelas móveis: calculadas com as compras que existem no ficheiro
-    amounts = pd.to_numeric(hist[amount_col], errors="coerce").fillna(0.0)
-    for w in (30, 90, 180, 365):
-        in_win = hist["_dt"] >= purchase_date - pd.Timedelta(days=w)
-        feats[f"purchase_count_{w}d"] = float(in_win.sum())
-        feats[f"spend_{w}d"] = float(amounts[in_win].sum())
-    return feats
-
-
-def build_single_purchase_row(purchase_data: dict, config: dict) -> tuple[pd.DataFrame, str]:
-    # Constrói uma linha "bruta" (como no test.csv) para uma compra nova
-    cols = config["columns"]["extras"]
-    amount_col = config["columns"]["amount"]
-    targets = {config["columns"]["classification_target"], config["columns"]["regression_target"]}
-
-    hist_all = _load_history(str(resolve_path(config["data"]["train"])))
-    raw_cols = [c for c in hist_all.columns if c not in targets and c != "_dt"]
-
-    unknown = [k for k in purchase_data if k not in raw_cols]
-    if unknown:
-        raise ValueError(f"Unknown fields: {unknown}. Valid fields: {raw_cols}")
-
-    customer_id = purchase_data.get(cols["customer_id"])
-    customer_id = int(customer_id) if customer_id is not None else None
-    purchase_date = pd.to_datetime(purchase_data.get(cols["date"], pd.Timestamp.today().strftime("%Y-%m-%d")))
-    if pd.isna(purchase_date):
-        raise ValueError("Invalid purchase date.")
-
-    # Só contam as compras anteriores à data da compra nova
-    hist = hist_all.iloc[0:0]
-    if customer_id is not None:
-        hist = hist_all[(hist_all[cols["customer_id"]] == customer_id) & (hist_all["_dt"] < purchase_date)]
-
-    row = dict.fromkeys(raw_cols, np.nan)  # o que não for indicado fica NaN (o imputer trata)
-    if len(hist) > 0:
-        status = f"returning_customer ({len(hist)} prior purchases in file)"
-        row.update(_returning_customer_features(hist, purchase_date, amount_col))
-        last = hist.iloc[-1]
-        # Por defeito, usa as categorias da última compra do cliente
-        for c in config["preprocessing"]["categorical_features"]:
-            if c in last.index:
-                row[c] = last[c]
-    else:
-        status = "new_customer"
-        row.update(_new_customer_features())
-
-    row.update(purchase_data)  # o que o utilizador indicar tem prioridade
-    row[cols["row_id"]] = purchase_data.get(cols["row_id"], -1)
-    row[cols["customer_id"]] = customer_id if customer_id is not None else -1
-    row[cols["date"]] = purchase_date.strftime("%Y-%m-%d")
-
-    df = pd.DataFrame([row])
-    # Uma coluna toda NaN fica float e o imputer de texto rebenta; forçar object resolve
-    for c in config["preprocessing"]["categorical_features"]:
-        if c in df:
-            df[c] = df[c].astype(object)
-    return df, status
-
-
-def predict_single_purchase(purchase_data: dict, config_path=None, variant=None) -> dict:
-    # Probabilidade de retorno, decisão e gasto esperado para uma compra nova
+def predict_single_purchase(config_path=None, input_path=None, row_id=None, variant=None) -> dict:
+    # Probabilidade de retorno, decisão e gasto esperado para uma compra
     config = load_config(config_path)
     variant = variant or config["artifacts"]["predict_variant"]
     classifier, regressor, metadata = load_artifacts(config, variant)
     threshold = float(metadata["classification_threshold"])
 
-    row_df, status = build_single_purchase_row(purchase_data, config)
+    row_df = load_single_purchase(config, input_path, row_id)
     pred = predict_dataframe(row_df, classifier, regressor, config, threshold,
                              metadata.get("expected_model_input_columns")).iloc[0]
 
-    amount = row_df[config["columns"]["amount"]].iloc[0]
+    cols = config["columns"]
+    prior = pd.to_numeric(row_df[cols["prior_purchase_count"]], errors="coerce").iloc[0]
+    status = "new_customer" if pd.isna(prior) or prior == 0 else "returning_customer"
+
     return {
-        "customer_id": purchase_data.get(config["columns"]["extras"]["customer_id"]),
+        "ID": row_df[cols["extras"]["row_id"]].astype(object).iloc[0],   # object -> int do Python (o JSON aceita)
         "customer_status": status,
-        "purchase_date": row_df[config["columns"]["extras"]["date"]].iloc[0],
-        "current_total_eur": None if pd.isna(amount) else float(amount),
         "return_probability": round(float(pred["return_probability"]), 4),
         "threshold_used": round(threshold, 4),
-        "will_return_90d": bool(pred["repeat_purchase_90d"]),
         "repeat_purchase_90d": int(pred["repeat_purchase_90d"]),
         "expected_spend_next_90d_eur": round(float(pred["spend_next_90d"]), 2),
         "spend_if_returns_eur": round(float(pred["spend_if_returns"]), 2),

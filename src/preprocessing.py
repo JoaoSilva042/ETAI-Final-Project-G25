@@ -84,14 +84,14 @@ def build_categorical_imputer(name):
     return SimpleImputer(strategy=name, fill_value="Missing")
 
 
-def build_encoder(name):
+def build_encoder(name, seed):
     # Categorias novas no test nunca dão erro
     if name == "onehot":
         return OneHotEncoder(handle_unknown="ignore", sparse_output=False)
     if name == "ordinal":
         return OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
     if name == "target":
-        return TargetEncoder()   # usa o y no fit; já faz cross-fitting interno
+        return TargetEncoder(random_state = seed)   # usa o y no fit; já faz cross-fitting interno
     raise ValueError(f"Unknown encoder: {name}")
 
 
@@ -127,7 +127,7 @@ def build_preprocessor(X, features, prep_config, seed):
     if categorical:
         transformers.append(("cat", Pipeline([
             ("impute", build_categorical_imputer(prep_config["categorical_imputer"])),
-            ("encode", build_encoder(prep_config["encoder"])),
+            ("encode", build_encoder(prep_config["encoder"], seed)),
             ("scale", build_scaler(prep_config["categorical_scaler"])),
         ]), categorical))
 

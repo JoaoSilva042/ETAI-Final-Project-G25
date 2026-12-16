@@ -45,6 +45,13 @@ _CLASSIFIERS = {
     "xgboost": XGBClassifier,
 }
 
+_HAS_SEED = {
+    "random_forest",
+    "oblique_random_forest",
+    "adaboost",
+    "xgboost",
+}
+
 _REGRESSORS = {
     "dummy": DummyRegressor,
     "ridge": Ridge,
@@ -54,7 +61,7 @@ _REGRESSORS = {
 }
 
 
-def build_model(model_config, task):
+def build_model(model_config, task, seed):
     models = {"classification": _CLASSIFIERS, "regression": _REGRESSORS}.get(task)
     if models is None:
         raise ValueError(f"Unknown task: {task}. Expected 'classification' or 'regression'.")
@@ -62,8 +69,16 @@ def build_model(model_config, task):
     model_type = model_config["type"]
     if model_type not in models:
         raise ValueError(f"Unknown {task} model: {model_type}. Options: {list(models)}")
+    
+    
+    params = dict(model_config.get("params") or {})
 
-    model = models[model_type](**(model_config.get("params") or {}))
+    if model_type in _HAS_SEED:
+        params["random_state"] = seed 
+    
+    
+ 
+    model = models[model_type](**params)
 
     # Regressão com log: o modelo aprende log(1 + gasto) e a previsão volta a euros sozinha
     if task == "regression" and model_config.get("log_target", False):
@@ -86,5 +101,5 @@ def build_pipeline(X, config, task, seed):
     if sel_cfg["enabled"]:
         steps.append(("select", build_selector(sel_cfg, task, seed)))
 
-    steps.append(("model", build_model(task_cfg["model"], task)))
+    steps.append(("model", build_model(task_cfg["model"], task, seed)))
     return Pipeline(steps)

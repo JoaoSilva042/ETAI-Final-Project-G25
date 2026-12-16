@@ -22,6 +22,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="ETAI 2026/27: model training and comparison.")
     parser.add_argument("--final", action="store_true",
                         help="Final run: evaluate the dev model on the holdout (only once) and train the full version.")
+    parser.add_argument("--config", default=None, help="Path to config.yaml (default: the one in the project root).")
     return parser.parse_args()
 
 
@@ -30,7 +31,7 @@ def main():
 
     # load the config with load_config(path): -> config dict
 
-    config = load_config()
+    config = load_config(args.config)
 
     # load the data from config[data]: -> dataset
     
@@ -135,7 +136,7 @@ def main():
     # final run: only after the dev models and the metadata have been saved
     if args.final:
         from src.evaluate import evaluate_holdout
-        evaluate_holdout()                                 # 1) holdout, only once, with the dev model
+        evaluate_holdout(args.config)                                 # 1) holdout, only once, with the dev model
         train_full(config, dev, holdout, results, seed)    # 2) full version for Kaggle and the client
 
 
