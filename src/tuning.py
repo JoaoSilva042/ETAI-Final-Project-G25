@@ -23,16 +23,16 @@ def suggest_params(trial, space):
 
 def get_search_space(config, task):
     """Junta o espaço do modelo ativo com o do método de seleção ativo (opção b)."""
-    model_cfg = config["models"][task]
+    task_cfg = config["tasks"][task]
+    model_cfg = task_cfg["model"]
     spaces = config["tuning"]["search_spaces"]
-
     model_space = dict(spaces[task].get(model_cfg["type"], {}))
     # Com log_target o modelo fica dentro do TransformedTargetRegressor: model__x -> model__regressor__x
     if task == "regression" and model_cfg.get("log_target", False):
         model_space = {k.replace("model__", "model__regressor__", 1): v for k, v in model_space.items()}
 
-    method = config["feature_selection"].get("method", "none")
-    select_space = spaces.get("feature_selection", {}).get(task, {}).get(method, {})
+    sel_cfg = task_cfg["feature_selection"]
+    select_space = spaces["feature_selection"][task].get(sel_cfg["method"], {}) if sel_cfg["enabled"] else {}
     return {**model_space, **select_space}
 
 
@@ -57,9 +57,12 @@ def tune(pipeline, X, y, splits, config, task):
     """Procura os melhores hiperparâmetros com o Optuna, avaliando cada trial nos 'splits' dados.
 
     Devolve os melhores parâmetros e o study (com o histórico de todos os trials)."""
+    task_cfg = config["tasks"][task]
+    if not task_cfg["tune"]:          # tuning desligado: ficam os params da config
+        return {}, None
     tuning_cfg = config["tuning"]
     space = get_search_space(config, task)
-    scorer = get_scorer(tuning_cfg["metric"][task])   # ex.: roc_auc | neg_root_mean_squared_error
+    scorer = get_scorer(task_cfg["metric"])   # ex.: roc_auc | neg_root_mean_squared_error
 
     def objective(trial):
         params = suggest_params(trial, space)
