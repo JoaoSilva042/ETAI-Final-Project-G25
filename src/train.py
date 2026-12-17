@@ -107,7 +107,7 @@ def train_task(X, y, dates, config, task, seed):
 
 
     
-    return {"fold_scores": fold_scores, "fold_params": fold_params, "oof": pd.concat(oof, ignore_index=True), "fold_features": fold_features, "final_params": final_params, "final_model": final_model, "fold_metrics": fold_metrics, "floor_metrics": floor_metrics}
+    return {"fold_scores": fold_scores, "fold_params": fold_params, "oof": pd.concat(oof, ignore_index=True), "fold_features": fold_features, "final_params": final_params, "final_model": final_model, "fold_metrics": fold_metrics, "floor_metrics": floor_metrics, "outer_splits": outer,}
 
 
 
