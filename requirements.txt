@@ -82,5 +82,8 @@ tzdata==2026.6
     # via
     #   pandas
     #   python-dateutil
+shap
+lime
+matplotlib
 xgboost==3.4.1
     # via etai-final-project-2627

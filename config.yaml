@@ -52,6 +52,102 @@ cleaning:
     
     capital_gain:
       min: 0
+
+    # Positive Integer Variables
+    "N_ Detalhes":
+      min: 1
+      integer: true
+
+    invoice_count_current_purchase:
+      min: 1
+      integer: true
+    
+    # Non-Negative Integer Variables
+    days_since_previous_purchase:
+      min: 0
+      integer: true
+
+    customer_tenure_days:
+      min: 0
+      integer: true
+
+    prior_purchase_count:
+      min: 0
+      integer: true
+
+    purchase_count_30d:
+      min: 0
+      integer: true
+
+    purchase_count_90d:
+      min: 0
+      integer: true
+
+    purchase_count_180d:
+      min: 0
+      integer: true
+
+    purchase_count_365d:
+      min: 0
+      integer: true
+    
+    # Non-Negative Variables
+    "Total a Pagar":
+      min: 0
+
+    "Total Bruto":
+      min: 0
+
+    "Total Liquido":
+      min: 0
+
+    "Total Imp_":
+      min: 0
+
+    "Total Portes":
+      min: 0
+
+    "Total Desc_ Global":
+      min: 0
+
+    "Total Desc_ Linha":
+      min: 0
+
+    "Custo":
+      min: 0
+
+    prior_total_spend:
+      min: 0
+
+    prior_mean_purchase_value:
+      min: 0
+
+    prior_std_purchase_value:
+      min: 0
+
+    prior_min_purchase_value:
+      min: 0
+
+    prior_max_purchase_value:
+      min: 0
+
+    prior_mean_gap_days:
+      min: 0
+
+    prior_std_gap_days:
+      min: 0
+
+    spend_30d:
+      min: 0
+
+    spend_90d:
+      min: 0
+
+    spend_180d:
+      min: 0
+
+    spend_365d:
+      min: 0
     
   canonical_categories:
     zona:
@@ -277,3 +373,14 @@ evaluation:
   metrics:
     classification: [roc_auc, f1, accuracy, precision, recall, average_precision]
     regression: [neg_root_mean_squared_error, neg_mean_absolute_error, r2]
+
+# Explanations of the final model, saved to results/explain_<run>/: permutation importance and
+# SHAP (global), and a SHAP waterfall + LIME plot for each development-set person listed in ids.
+explain:
+  enabled: true
+  n_rows: 1000                                      # development rows SHAP explains for the global plots
+  n_background: 100                                 # rows that define "the average person" for SHAP
+  n_repeats: 5                                      # permutation importance: shuffles per column and fold
+  lime_num_features: 5                              # features LIME's local linear model may use
+  random_state: 42
+  ids: [10000000, 10000001]                         # values of diagnostics.id_column; TEM QUE SE TESTAR NOVOS NO FINAL!!!!!!!

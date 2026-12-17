@@ -9,6 +9,8 @@ from sklearn.exceptions import ConvergenceWarning
 from src.cleaning import clean_dataset
 from src.feature_engineering import feature_engineering
 from src.split import split_dev_holdout, split_XY
+from src.train import train_task
+from src.explain import explain_global, explain_rows
 from src.train import train_task, train_full, choose_threshold
 from src.artifacts import update_metadata, save_task_model
 from src.results import save_scores
@@ -189,5 +191,48 @@ def main():
 
     # 5. return the dictionary
 
+# Explainability
+
+explain_config = config.get("explain") or {}
+
+if explain_config.get("enabled", False):
+
+    print(
+        "\nExplaining the final model ... "
+        "(permutation importance refits it on each fold)",
+        flush=True
+    )
+
+    explain_dir = os.path.join(
+        config.get("output", {}).get("results_dir", "results"),
+        f"explain_{run}"
+    )
+
+    # Global explanations
+    explanations = explain_global(
+        pipeline, X_dev, y_dev, cv, config, explain_dir
+    )
+
+    # Local explanations
+    id_column = config["diagnostics"]["id_column"]
+
+    ids = df_clean.loc[X_dev.index, id_column]
+
+    rows = X_dev[
+        ids.isin(explain_config.get("ids") or []).to_numpy()
+    ].copy()
+
+    rows.index = ids.loc[rows.index]
+
+    explanations += explain_rows(
+        pipeline, X_dev, rows, config, explain_dir
+    )
+
+    print(explanations)
+
+    report += explanations
+
+    # Save final report
+   
 if __name__ == "__main__":
     main()
