@@ -11,7 +11,7 @@ from src.feature_engineering import feature_engineering
 from src.split import split_dev_holdout, split_XY
 from src.train import train_task, train_full, choose_threshold
 from src.artifacts import update_metadata, save_task_model
-from src.results import save_scores
+from src.results import save_scores, save_run
 from src.utils import load_config, resolve_path
 
 
@@ -90,7 +90,7 @@ def main():
     update_metadata(config, "dev", classification_threshold=threshold, expected_model_input_columns= list(X_dev.columns) )
 
     # save the outputs of each run in a csv for comparisons
-    run = datetime.now().strftime("%Y-%m-%d %H:%M")      # once, for both rows
+    run = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")      # once, for both rows
     rows = []
 
     for task, res in results.items():
@@ -131,6 +131,8 @@ def main():
         rows.append(row)
 
     save_scores(str(resolve_path(config["outputs"]["scoreboard"])), rows)
+    report = save_run(str(resolve_path(config["outputs"]["runs_dir"])), run, config, results, threshold, best_f1)
+    print(f"Run report: {report}")
     print(f"Scoreboard: {len(rows)} linhas acrescentadas a {config['outputs']['scoreboard']}")
 
     # final run: only after the dev models and the metadata have been saved

@@ -103,3 +103,16 @@ Document *why* decisions were made, not only the final settings.
 ## D-019 — Check of the cleaned data before phase 1 (2026-12-18)
 **Status:** Done.  
 Train 6534 → 6469 rows (65 removed, as before); test keeps all 986. Dev 5403 / holdout 835 / gap 231; regression rows in dev 2867. Dev and test have the same 45 columns; every feature in the config exists; no infinities; numeric features all numeric. Both pipelines (classification and regression) fit on dev and predict 986 test rows without NaN. Missing values are imputed inside the pipeline (largest: `prior_std_gap_days` 24% in dev). Note: history features are missing much less often in test (e.g. 7% vs 24%) — test customers have longer histories; a distribution shift worth mentioning in the report.
+
+## D-020 — Experiment protocol, per model (2026-12-18)
+**Status:** Adopted (refines D-008).  
+**Decision:** `tuning.n_trials: 30` for everyone. Each person owns their models through every step:
+1. Run with tuning on, feature selection and anomaly scoring off.
+2. If a tuned hyperparameter sits at the edge of its search range, widen the range and rerun.
+3. Turn on feature selection and run every method (`vote`, `kbest`, `model`, `l1`, `rfe`); keep the best only if it beats step 1/2.
+4. Same for anomaly scoring (`isolation_forest`, `lof`), on top of what was kept.
+A change is kept only if it improves the mean of the task's main metric by more than the fold-to-fold variation.
+
+## D-021 — One report file per run (2026-12-18)
+**Status:** Adopted.  
+**Decision:** besides the scoreboard row, each run writes `outputs/runs/run_<run>.txt` (same run id as the scoreboard): the task config, per fold the score, tuned parameters, all metrics and number of features, the mean/std of every metric next to the dummy floor, the final parameters and the final model's features, and the OOF F1 threshold. Run id changed to `YYYY-MM-DD_HH-MM-SS` (no `:`, valid file name on Windows).
