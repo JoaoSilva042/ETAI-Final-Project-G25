@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 
-def replace_placeholders(df, placeholder_tokens) -> pd.DataFrame:
+def replace_placeholders(df, placeholder_tokens, numeric_placeholders=()) -> pd.DataFrame:
     out = df.copy()
     normalized_tokens =  [token.strip().lower() for token in placeholder_tokens]
     for col in out:
@@ -11,6 +11,9 @@ def replace_placeholders(df, placeholder_tokens) -> pd.DataFrame:
         mask = normalized_col.isin(normalized_tokens)
 
         out.loc[mask, col] = np.nan
+
+        numeric_col = pd.to_numeric(out[col], errors = "coerce")
+        out.loc[numeric_col.isin(numeric_placeholders), col] = np.nan
 
     return out 
 
@@ -32,6 +35,31 @@ def validate_rules(df, validity_rules) -> pd.DataFrame:
 
             if "max" in rule:
                 out.loc[ normalized_col > rule["max"], col] = np.nan
+
+            if rule.get("integer", False):
+                out.loc[normalized_col.notna() & (normalized_col % 1 != 0), col] = np.nan
+
+    return out 
+
+
+def validate_cross_rules(df, cross_rules, tolerance=0) -> pd.DataFrame:
+    out = df.copy()
+
+    for rule in cross_rules:
+        col = rule["column"]
+
+        if col not in out:
+            continue
+
+        normalized_col = pd.to_numeric(out[col], errors = "coerce")
+
+        if "min" in rule and rule["min"] in out:
+            other = pd.to_numeric(out[rule["min"]], errors = "coerce")
+            out.loc[normalized_col < other - tolerance, col] = np.nan
+
+        if "max" in rule and rule["max"] in out:
+            other = pd.to_numeric(out[rule["max"]], errors = "coerce")
+            out.loc[normalized_col > other + tolerance, col] = np.nan
 
     return out 
 
@@ -84,8 +112,9 @@ def drop_bad_rows(df, cleaning_cfg):
 
 def clean_dataset(df, cleaning_config, is_train):
     out = df.copy()
-    out = replace_placeholders(out, cleaning_config["placeholder_tokens"])
+    out = replace_placeholders(out, cleaning_config["placeholder_tokens"], cleaning_config.get("numeric_placeholders", []))
     out = validate_rules(out, cleaning_config["validity_rules"])
+    out = validate_cross_rules(out, cleaning_config.get("cross_rules", []), cleaning_config.get("cross_rules_tolerance", 0))
     out = apply_category_mappings(out, cleaning_config["canonical_categories"])
     out = drop_columns(out, cleaning_config["columns_to_drop"])
     if is_train:

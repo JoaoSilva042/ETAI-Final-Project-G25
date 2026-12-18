@@ -16,6 +16,18 @@ def ratio_eng(df,config_engineering):
     return out
 
 
+def fill_from_ratio(df, fills) -> pd.DataFrame:
+    out = df.copy()
+    for fill in fills:
+        if fill["column"] not in out or fill["numerator"] not in out or fill["denominator"] not in out:
+            print(f"{fill['column']} cant be filled")
+            continue
+        ratio = out[fill["numerator"]] / out[fill["denominator"]]
+        ratio = ratio.replace([-np.inf, np.inf], np.nan)
+        out[fill["column"]] = out[fill["column"]].fillna(ratio)
+    return out
+
+
 def add_missing_indicators(df, columns) -> pd.DataFrame:
     
     out = df.copy()
@@ -52,6 +64,7 @@ def date_eng(df, config_date)-> pd.DataFrame:
 
 def feature_engineering(df, feature_eng_config)-> pd.DataFrame:
     out = df.copy()
+    out = fill_from_ratio(out, feature_eng_config.get("fill_from_ratio", []))
     out = ratio_eng(out,feature_eng_config)
     out = date_eng(out, feature_eng_config["date"])
     out = add_missing_indicators(out, feature_eng_config.get("missing_indicators", []))

@@ -20,6 +20,7 @@ tasks:
       scaler: robust                                 # standard | robust | none
       categorical_scaler: standard
       encoder: target                                # onehot | ordinal | target
+      min_category_frequency: 0.005
     anomaly: {enabled: false, method: isolation_forest, n_neighbors: 20}   # isolation_forest | lof
     feature_selection: {enabled: true, method: kbest, params: {}}          # vote | kbest | model | l1 | rfe
 
@@ -33,6 +34,7 @@ tasks:
       scaler: robust
       categorical_scaler: standard
       encoder: target
+      min_category_frequency: 0.005
     anomaly: {enabled: false, method: isolation_forest, n_neighbors: 20}
     feature_selection: {enabled: true, method: kbest, params: {}}
 
@@ -45,19 +47,51 @@ cleaning:
     - "nan"
     - " "
   
+  numeric_placeholders: [1000000000]
+
   validity_rules:
-    age:
-      min: 17
-      max: 90
-    
-    capital_gain:
-      min: 0
-    
-  canonical_categories:
-    zona:
-      norte: "Norte"
-      n: "Norte"
-      sul: "Sul"
+    "N_ Detalhes": {min: 1, integer: true}
+    "invoice_count_current_purchase": {min: 1, integer: true}
+    "days_since_previous_purchase": {min: 0, integer: true}
+    "customer_tenure_days": {min: 0, integer: true}
+    "prior_purchase_count": {min: 0, integer: true}
+    "purchase_count_30d": {min: 0, integer: true}
+    "purchase_count_90d": {min: 0, integer: true}
+    "purchase_count_180d": {min: 0, integer: true}
+    "purchase_count_365d": {min: 0, integer: true}
+    "Total a Pagar": {min: 0}
+    "Total Bruto": {min: 0}
+    "Total Liquido": {min: 0}
+    "Total Imp_": {min: 0}
+    "Total Portes": {min: 0}
+    "Total Desc_ Global": {min: 0}
+    "Total Desc_ Linha": {min: 0}
+    "Custo": {min: 0}
+    "prior_total_spend": {min: 0}
+    "prior_mean_purchase_value": {min: 0}
+    "prior_std_purchase_value": {min: 0}
+    "prior_min_purchase_value": {min: 0}
+    "prior_max_purchase_value": {min: 0}
+    "prior_mean_gap_days": {min: 0}
+    "prior_std_gap_days": {min: 0}
+    "spend_30d": {min: 0}
+    "spend_90d": {min: 0}
+    "spend_180d": {min: 0}
+    "spend_365d": {min: 0}
+
+  cross_rules_tolerance: 0.01
+  cross_rules:
+    - {column: purchase_count_30d, max: purchase_count_90d}
+    - {column: purchase_count_90d, max: purchase_count_180d}
+    - {column: purchase_count_180d, max: purchase_count_365d}
+    - {column: spend_30d, max: spend_90d}
+    - {column: spend_90d, max: spend_180d}
+    - {column: spend_180d, max: spend_365d}
+    - {column: prior_max_purchase_value, max: prior_total_spend}
+    - {column: prior_mean_purchase_value, min: prior_min_purchase_value}
+    - {column: prior_mean_purchase_value, max: prior_max_purchase_value}
+
+  canonical_categories: {}
   
   columns_to_drop: []
   
@@ -69,6 +103,9 @@ cleaning:
 
 
 feature_engineering:
+  fill_from_ratio:
+    - {column: prior_mean_purchase_value, numerator: prior_total_spend, denominator: prior_purchase_count}
+
   ratios:
     - name: shipping_ratio
       numerator: "Total Portes"
@@ -79,6 +116,12 @@ feature_engineering:
     - name: price_vs_mean
       numerator: "Total a Pagar"
       denominator: "prior_mean_purchase_value"
+    - name: recency_ratio
+      numerator: "days_since_previous_purchase"
+      denominator: "prior_mean_gap_days"
+    - name: discount_rate
+      numerator: "Total Desc_ Linha"
+      denominator: "Total Bruto"
 
   date:
     column: "purchase_date"
@@ -91,13 +134,8 @@ feature_engineering:
 preprocessing:
 
   numeric_features:
-    - "Total a Pagar" # preencher: incluir as features novas (rácios, sin/cos, year, *_was_missing)
-    - "Total Bruto"
     - "Total Liquido"
-    - "Total Imp_"
-    - "Total Portes"
     - "Total Desc_ Global"
-    - "Total Desc_ Linha"
     - "Custo"
     - "N_ Detalhes"
     - "invoice_count_current_purchase"
@@ -124,6 +162,8 @@ preprocessing:
     - "shipping_ratio"
     - "tax_ratio"
     - "price_vs_mean"
+    - "recency_ratio"
+    - "discount_rate"
     - "month_sin"
     - "month_cos"
     - "dayofweek_sin"
@@ -157,9 +197,6 @@ columns:
 
 
 
-
-
-
 validation:
   strategy: purged_expanding_window
   horizon_days: 90
@@ -180,7 +217,7 @@ validation:
 
 
 tuning:
-  n_trials: 2
+  n_trials: 30
   seed: 42
 
   search_spaces:
