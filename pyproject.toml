@@ -5,12 +5,14 @@ description = "ETAI 2026/27 - Everything & Then Some (classification and regress
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "lime>=0.2.0.1",
     "matplotlib>=3.11.2",
     "numpy==2.3.5",
     "optuna>=5.0.0",
     "pandas==2.2.3",
     "PyYAML==6.0.3",
     "scikit-learn==1.8.0",
+    "shap>=0.54.1",
     "xgboost>=3.4.1",
 ]
 

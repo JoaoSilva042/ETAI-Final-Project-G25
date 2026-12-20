@@ -61,7 +61,9 @@ def shap_explanation(pipeline, X, X_background, n_background: int = 100, random_
     try:
         explanation = shap.TreeExplainer(model, data=background, model_output="raw" if is_regressor(pipeline) else "probability")(Z)
     except Exception:                                   # a model TreeExplainer doesn't support
-        explainer = shap.Explainer(model.predict if is_regressor(pipeline) else lambda z: model.predict_proba(z)[:, 1], background.to_numpy(),
+        to_frame = lambda z: pd.DataFrame(z, columns=Z.columns)       # back to named columns, as the model was fitted
+        explainer = shap.Explainer((lambda z: model.predict(to_frame(z))) if is_regressor(pipeline)
+                                   else (lambda z: model.predict_proba(to_frame(z))[:, 1]), background.to_numpy(),
                                    feature_names=list(Z.columns), seed=random_state)
         explanation = explainer(Z.to_numpy())
     if explanation.values.ndim == 3:                    # one set of values per class: keep the positive class
@@ -113,7 +115,7 @@ def plot_rankings(table: pd.DataFrame, metric: str, path: str) -> None:
     left.set_xlabel(f"drop in {metric} when the column is shuffled")
     left.set_title("Permutation importance: helps the model be right")
     right.barh(table.index, table["mean_abs_shap"].fillna(0), color="#eb6834")
-    right.set_xlabel("mean |SHAP| (change in the prediction; none = not given to the model)")
+    right.set_xlabel("mean |SHAP| (change in the prediction)")
     right.set_title("SHAP: moves the predictions")
     fig.tight_layout()
     fig.savefig(path, dpi=150)

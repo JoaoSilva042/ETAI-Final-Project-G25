@@ -140,6 +140,11 @@ def main():
         from src.evaluate import evaluate_holdout
         evaluate_holdout(args.config)                                 # 1) holdout, only once, with the dev model
         train_full(config, df_eng, results, seed)          # 2) full version for Kaggle and the client, on every cleaned row
+        if config["explain"]["enabled"]:
+            from src.explain import explain_full                       # 3) explanations of the full models (SHAP, LIME, permutation importance)
+            task_data = {"classification": (X_dev, y_class_dev, date_col),
+                         "regression": (X_dev[reg_mask], y_reg_dev[reg_mask], date_col[reg_mask])}
+            explain_full(config, task_data, results, extras_dev)
 
 
 

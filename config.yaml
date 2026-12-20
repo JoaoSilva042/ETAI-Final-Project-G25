@@ -324,3 +324,13 @@ evaluation:
   metrics:
     classification: [roc_auc, f1, accuracy, precision, recall, average_precision]
     regression: [neg_root_mean_squared_error, neg_mean_absolute_error, r2]
+
+
+explain:
+  enabled: true                   # só no --final: explica os modelos full (SHAP, LIME, permutation importance)
+  ids: [10001969, 10001418, 10004420]   # compras do dev explicadas uma a uma: perto do limiar / "não volta" com confiança / gasto alto
+  n_repeats: 5                    # permutation importance: vezes que cada coluna é baralhada em cada fold
+  n_rows: 1000                    # SHAP global: linhas do dev explicadas
+  n_background: 100               # SHAP: linhas de referência (a previsão média nelas é o valor base)
+  lime_num_features: 5            # LIME: número de features do modelo linear local
+  random_state: 42
