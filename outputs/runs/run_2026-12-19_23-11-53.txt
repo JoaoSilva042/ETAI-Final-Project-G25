@@ -1,0 +1,91 @@
+Run: 2026-12-19_23-11-53
+n_trials: 30 | seed: 42
+classification threshold (OOF): 0.05 | F1 = 0.7075
+
+===== classification =====
+model:
+  type: dummy
+  params: {}
+metric: roc_auc
+tune: false
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: false
+  method: null
+  params: {}
+
+fold 1: roc_auc = 0.5000 | 40 features
+  params: {}
+  roc_auc = 0.5000 | f1 = 0.7471 | accuracy = 0.5963 | precision = 0.5963 | recall = 1.0000 | average_precision = 0.5963
+fold 2: roc_auc = 0.5000 | 40 features
+  params: {}
+  roc_auc = 0.5000 | f1 = 0.6753 | accuracy = 0.5098 | precision = 0.5098 | recall = 1.0000 | average_precision = 0.5098
+fold 3: roc_auc = 0.5000 | 40 features
+  params: {}
+  roc_auc = 0.5000 | f1 = 0.6947 | accuracy = 0.5322 | precision = 0.5322 | recall = 1.0000 | average_precision = 0.5322
+
+                     mean     std  floor (dummy)
+roc_auc            0.5000  0.0000         0.5000
+f1                 0.7057  0.0371         0.7057
+accuracy           0.5461  0.0449         0.5461
+precision          0.5461  0.0449         0.5461
+recall             1.0000  0.0000         1.0000
+average_precision  0.5461  0.0449         0.5461
+
+final params: {}
+final model features (40): ['Total Liquido', 'Total Desc_ Global', 'Custo', 'N_ Detalhes', 'invoice_count_current_purchase', 'days_since_previous_purchase', 'customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_mean_purchase_value', 'prior_std_purchase_value', 'prior_min_purchase_value', 'prior_max_purchase_value', 'prior_mean_gap_days', 'prior_std_gap_days', 'purchase_count_30d', 'spend_30d', 'purchase_count_90d', 'spend_90d', 'purchase_count_180d', 'spend_180d', 'purchase_count_365d', 'spend_365d', 'random_noise', 'shipping_ratio', 'tax_ratio', 'price_vs_mean', 'recency_ratio', 'discount_rate', 'month_sin', 'month_cos', 'dayofweek_sin', 'dayofweek_cos', 'year', 'payment_type', 'salesperson', 'commercial_zone', 'transport_method', 'warehouse', 'document_series']
+
+===== regression =====
+model:
+  type: dummy
+  params: {}
+  log_target: false
+metric: neg_root_mean_squared_error
+tune: false
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: true
+  method: model
+  params: {}
+
+fold 1: neg_root_mean_squared_error = -2513.5742 | 6 features
+  params: {}
+  neg_root_mean_squared_error = -2513.5742 | neg_mean_absolute_error = -1672.0669 | r2 = -0.0267
+fold 2: neg_root_mean_squared_error = -2969.1189 | 6 features
+  params: {}
+  neg_root_mean_squared_error = -2969.1189 | neg_mean_absolute_error = -1873.6339 | r2 = -0.0149
+fold 3: neg_root_mean_squared_error = -3156.1105 | 4 features
+  params: {}
+  neg_root_mean_squared_error = -3156.1105 | neg_mean_absolute_error = -1955.3481 | r2 = -0.0201
+
+                                  mean       std  floor (dummy)
+neg_root_mean_squared_error -2879.6012  330.4895     -2879.6012
+neg_mean_absolute_error     -1833.6830  145.8051     -1833.6830
+r2                             -0.0206    0.0059        -0.0206
+
+final params: {}
+final model features (5): ['prior_mean_purchase_value', 'prior_std_purchase_value', 'spend_180d', 'spend_365d', 'month_sin']

@@ -139,7 +139,7 @@ def main():
     if args.final:
         from src.evaluate import evaluate_holdout
         evaluate_holdout(args.config)                                 # 1) holdout, only once, with the dev model
-        train_full(config, dev, holdout, results, seed)    # 2) full version for Kaggle and the client
+        train_full(config, df_eng, results, seed)          # 2) full version for Kaggle and the client, on every cleaned row
 
 
 

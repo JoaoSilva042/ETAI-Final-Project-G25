@@ -1,0 +1,91 @@
+Run: 2026-12-20_14-51-38
+n_trials: 30 | seed: 42
+classification threshold (OOF): 0.40 | F1 = 0.7532
+
+===== classification =====
+model:
+  type: xgboost
+  params: {}
+metric: roc_auc
+tune: true
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: false
+  method: model
+  params: {}
+
+fold 1: roc_auc = 0.7946 | 44 features
+  params: {'model__n_estimators': 474, 'model__learning_rate': 0.008345428361508577, 'model__max_depth': 4, 'model__min_child_weight': 7.157005985815992, 'model__subsample': 0.5803253341256307, 'model__colsample_bytree': 0.6107518607961138, 'model__reg_lambda': 4.968218450729591}
+  roc_auc = 0.7946 | f1 = 0.7656 | accuracy = 0.7287 | precision = 0.7897 | recall = 0.7429 | average_precision = 0.8687
+fold 2: roc_auc = 0.8068 | 44 features
+  params: {'model__n_estimators': 497, 'model__learning_rate': 0.016761976350292213, 'model__max_depth': 3, 'model__min_child_weight': 19.49915988716627, 'model__subsample': 0.9400303091272887, 'model__colsample_bytree': 0.7930473489008091, 'model__reg_lambda': 2.5317162415483354}
+  roc_auc = 0.8068 | f1 = 0.7425 | accuracy = 0.7331 | precision = 0.7307 | recall = 0.7548 | average_precision = 0.8326
+fold 3: roc_auc = 0.7862 | 44 features
+  params: {'model__n_estimators': 522, 'model__learning_rate': 0.04735788572501681, 'model__max_depth': 2, 'model__min_child_weight': 10.18959772183842, 'model__subsample': 0.5334353911822421, 'model__colsample_bytree': 0.5227215070019284, 'model__reg_lambda': 0.3961749488520299}
+  roc_auc = 0.7862 | f1 = 0.7121 | accuracy = 0.6981 | precision = 0.7230 | recall = 0.7016 | average_precision = 0.8267
+
+                     mean     std  floor (dummy)
+roc_auc            0.7959  0.0104         0.5000
+f1                 0.7401  0.0268         0.7057
+accuracy           0.7200  0.0191         0.5461
+precision          0.7478  0.0365         0.5461
+recall             0.7331  0.0279         1.0000
+average_precision  0.8427  0.0227         0.5461
+
+final params: {'model__n_estimators': 1589, 'model__learning_rate': 0.0017136258365561291, 'model__max_depth': 4, 'model__min_child_weight': 32.94104548515325, 'model__subsample': 0.6900094006380508, 'model__colsample_bytree': 0.6088582317960074, 'model__reg_lambda': 5.123767505249513}
+final model features (44): ['Total Liquido', 'Total Desc_ Global', 'Custo', 'N_ Detalhes', 'invoice_count_current_purchase', 'days_since_previous_purchase', 'customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_mean_purchase_value', 'prior_std_purchase_value', 'prior_min_purchase_value', 'prior_max_purchase_value', 'prior_mean_gap_days', 'prior_std_gap_days', 'purchase_count_30d', 'spend_30d', 'purchase_count_90d', 'spend_90d', 'purchase_count_180d', 'spend_180d', 'purchase_count_365d', 'spend_365d', 'random_noise', 'shipping_ratio', 'tax_ratio', 'price_vs_mean', 'recency_ratio', 'discount_rate', 'month_sin', 'month_cos', 'dayofweek_sin', 'dayofweek_cos', 'year', 'prior_mean_purchase_value_was_missing', 'prior_std_purchase_value_was_missing', 'prior_std_gap_days_was_missing', 'days_since_previous_purchase_was_missing', 'payment_type', 'salesperson', 'commercial_zone', 'transport_method', 'warehouse', 'document_series']
+
+===== regression =====
+model:
+  type: xgboost
+  params: {}
+  log_target: false
+metric: neg_root_mean_squared_error
+tune: true
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: false
+  method: model
+  params: {}
+
+fold 1: neg_root_mean_squared_error = -1865.7886 | 44 features
+  params: {'model__n_estimators': 1421, 'model__learning_rate': 0.005139936422532363, 'model__max_depth': 2, 'model__min_child_weight': 24.907366424450828, 'model__subsample': 0.7771627374904466, 'model__colsample_bytree': 0.6273147935379837, 'model__reg_lambda': 10.486140945893647}
+  neg_root_mean_squared_error = -1865.7886 | neg_mean_absolute_error = -1206.6404 | r2 = 0.4343
+fold 2: neg_root_mean_squared_error = -2023.0715 | 44 features
+  params: {'model__n_estimators': 1240, 'model__learning_rate': 0.004078029247681541, 'model__max_depth': 2, 'model__min_child_weight': 30.49725964877659, 'model__subsample': 0.5492167446003379, 'model__colsample_bytree': 0.5129962091688186, 'model__reg_lambda': 0.01636092716237608}
+  neg_root_mean_squared_error = -2023.0715 | neg_mean_absolute_error = -1300.4455 | r2 = 0.5288
+fold 3: neg_root_mean_squared_error = -2879.2012 | 44 features
+  params: {'model__n_estimators': 1315, 'model__learning_rate': 0.015032953510890469, 'model__max_depth': 2, 'model__min_child_weight': 16.07837845058253, 'model__subsample': 0.8720782139252997, 'model__colsample_bytree': 0.5216912682230626, 'model__reg_lambda': 0.05486627980708354}
+  neg_root_mean_squared_error = -2879.2012 | neg_mean_absolute_error = -1666.4328 | r2 = 0.1510
+
+                                  mean       std  floor (dummy)
+neg_root_mean_squared_error -2256.0204  545.3900     -2879.6012
+neg_mean_absolute_error     -1391.1729  242.9524     -1833.6830
+r2                              0.3714    0.1966        -0.0206
+
+final params: {'model__n_estimators': 77, 'model__learning_rate': 0.08304613495261852, 'model__max_depth': 7, 'model__min_child_weight': 43.436239874938344, 'model__subsample': 0.5636327820237896, 'model__colsample_bytree': 0.9772217325164057, 'model__reg_lambda': 94.43431918467114}
+final model features (44): ['Total Liquido', 'Total Desc_ Global', 'Custo', 'N_ Detalhes', 'invoice_count_current_purchase', 'days_since_previous_purchase', 'customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_mean_purchase_value', 'prior_std_purchase_value', 'prior_min_purchase_value', 'prior_max_purchase_value', 'prior_mean_gap_days', 'prior_std_gap_days', 'purchase_count_30d', 'spend_30d', 'purchase_count_90d', 'spend_90d', 'purchase_count_180d', 'spend_180d', 'purchase_count_365d', 'spend_365d', 'random_noise', 'shipping_ratio', 'tax_ratio', 'price_vs_mean', 'recency_ratio', 'discount_rate', 'month_sin', 'month_cos', 'dayofweek_sin', 'dayofweek_cos', 'year', 'prior_mean_purchase_value_was_missing', 'prior_std_purchase_value_was_missing', 'prior_std_gap_days_was_missing', 'days_since_previous_purchase_was_missing', 'payment_type', 'salesperson', 'commercial_zone', 'transport_method', 'warehouse', 'document_series']

@@ -25,6 +25,10 @@ venv/
 
 /outputs/*
 !/outputs/.gitkeep
+# scoreboards and run reports cited in notebook 3
+!/outputs/runs.csv
+!/outputs/runs_final.csv
+!/outputs/runs/
 /artifacts/models/*
 !/artifacts/models/.gitkeep
 *.joblib

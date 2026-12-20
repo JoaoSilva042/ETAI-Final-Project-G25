@@ -1,0 +1,91 @@
+Run: 2026-12-20_12-42-46
+n_trials: 30 | seed: 42
+classification threshold (OOF): 0.44 | F1 = 0.7494
+
+===== classification =====
+model:
+  type: random_forest
+  params: {}
+metric: roc_auc
+tune: true
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: true
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: false
+  method: model
+  params: {}
+
+fold 1: roc_auc = 0.7901 | 41 features
+  params: {'model__n_estimators': 458, 'model__max_depth': 24, 'model__min_samples_leaf': 19, 'model__max_features': 0.5}
+  roc_auc = 0.7901 | f1 = 0.7646 | accuracy = 0.7248 | precision = 0.7803 | recall = 0.7495 | average_precision = 0.8644
+fold 2: roc_auc = 0.7992 | 41 features
+  params: {'model__n_estimators': 142, 'model__max_depth': 18, 'model__min_samples_leaf': 6, 'model__max_features': 0.5}
+  roc_auc = 0.7992 | f1 = 0.7252 | accuracy = 0.7008 | precision = 0.6820 | recall = 0.7741 | average_precision = 0.8338
+fold 3: roc_auc = 0.7961 | 41 features
+  params: {'model__n_estimators': 445, 'model__max_depth': 33, 'model__min_samples_leaf': 9, 'model__max_features': 'sqrt'}
+  roc_auc = 0.7961 | f1 = 0.7424 | accuracy = 0.7210 | precision = 0.7299 | recall = 0.7554 | average_precision = 0.8341
+
+                     mean     std  floor (dummy)
+roc_auc            0.7951  0.0047         0.5000
+f1                 0.7440  0.0198         0.7057
+accuracy           0.7155  0.0129         0.5461
+precision          0.7307  0.0491         0.5461
+recall             0.7596  0.0129         1.0000
+average_precision  0.8441  0.0176         0.5461
+
+final params: {'model__n_estimators': 370, 'model__max_depth': 34, 'model__min_samples_leaf': 21, 'model__max_features': 'sqrt'}
+final model features (41): ['Total Liquido', 'Total Desc_ Global', 'Custo', 'N_ Detalhes', 'invoice_count_current_purchase', 'days_since_previous_purchase', 'customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_mean_purchase_value', 'prior_std_purchase_value', 'prior_min_purchase_value', 'prior_max_purchase_value', 'prior_mean_gap_days', 'prior_std_gap_days', 'purchase_count_30d', 'spend_30d', 'purchase_count_90d', 'spend_90d', 'purchase_count_180d', 'spend_180d', 'purchase_count_365d', 'spend_365d', 'random_noise', 'shipping_ratio', 'tax_ratio', 'price_vs_mean', 'recency_ratio', 'discount_rate', 'month_sin', 'month_cos', 'dayofweek_sin', 'dayofweek_cos', 'year', 'payment_type', 'salesperson', 'commercial_zone', 'transport_method', 'warehouse', 'document_series', 'anomaly_score']
+
+===== regression =====
+model:
+  type: random_forest
+  params: {}
+  log_target: false
+metric: neg_root_mean_squared_error
+tune: true
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: false
+  method: model
+  params: {}
+
+fold 1: neg_root_mean_squared_error = -1867.9919 | 40 features
+  params: {'model__n_estimators': 301, 'model__max_depth': 28, 'model__min_samples_leaf': 22, 'model__max_features': 'sqrt'}
+  neg_root_mean_squared_error = -1867.9919 | neg_mean_absolute_error = -1222.5169 | r2 = 0.4330
+fold 2: neg_root_mean_squared_error = -2105.2596 | 40 features
+  params: {'model__n_estimators': 384, 'model__max_depth': 31, 'model__min_samples_leaf': 51, 'model__max_features': 1.0}
+  neg_root_mean_squared_error = -2105.2596 | neg_mean_absolute_error = -1315.9945 | r2 = 0.4897
+fold 3: neg_root_mean_squared_error = -2897.5652 | 40 features
+  params: {'model__n_estimators': 336, 'model__max_depth': 16, 'model__min_samples_leaf': 4, 'model__max_features': 1.0}
+  neg_root_mean_squared_error = -2897.5652 | neg_mean_absolute_error = -1638.8321 | r2 = 0.1402
+
+                                  mean       std  floor (dummy)
+neg_root_mean_squared_error -2290.2722  539.1452     -2879.6012
+neg_mean_absolute_error     -1392.4478  218.4340     -1833.6830
+r2                              0.3543    0.1876        -0.0206
+
+final params: {'model__n_estimators': 424, 'model__max_depth': 33, 'model__min_samples_leaf': 75, 'model__max_features': 0.5}
+final model features (40): ['Total Liquido', 'Total Desc_ Global', 'Custo', 'N_ Detalhes', 'invoice_count_current_purchase', 'days_since_previous_purchase', 'customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_mean_purchase_value', 'prior_std_purchase_value', 'prior_min_purchase_value', 'prior_max_purchase_value', 'prior_mean_gap_days', 'prior_std_gap_days', 'purchase_count_30d', 'spend_30d', 'purchase_count_90d', 'spend_90d', 'purchase_count_180d', 'spend_180d', 'purchase_count_365d', 'spend_365d', 'random_noise', 'shipping_ratio', 'tax_ratio', 'price_vs_mean', 'recency_ratio', 'discount_rate', 'month_sin', 'month_cos', 'dayofweek_sin', 'dayofweek_cos', 'year', 'payment_type', 'salesperson', 'commercial_zone', 'transport_method', 'warehouse', 'document_series']

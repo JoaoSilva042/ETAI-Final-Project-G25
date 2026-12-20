@@ -119,9 +119,10 @@ def choose_threshold(y_true, y_prob):
     return float(thresholds[best]), float(scores[best])
 
 
-def train_full(config, dev, holdout, results, seed):
-    # Refit each task on dev + holdout, with the same parameters, and save the "full" variant
-    full = pd.concat([dev, holdout], ignore_index=True)
+def train_full(config, full, results, seed):
+    # Refit each task on all the cleaned rows (dev + the 90-day gap + holdout), with the same parameters,
+    # and save the "full" variant. The gap only matters for evaluation; this model is not evaluated again.
+    full = full.reset_index(drop=True)
     X, y_reg, y_cls, _ = split_XY(full, config["columns"])
 
     # The threshold and the expected columns are the dev ones: copy the metadata

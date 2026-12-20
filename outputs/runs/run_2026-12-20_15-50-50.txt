@@ -1,0 +1,91 @@
+Run: 2026-12-20_15-50-50
+n_trials: 30 | seed: 42
+classification threshold (OOF): 0.28 | F1 = 0.7536
+
+===== classification =====
+model:
+  type: logistic_regression
+  params: {}
+metric: roc_auc
+tune: true
+preprocessing:
+  numeric_imputer:
+    name: iterative
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: false
+  method: model
+  params: {}
+
+fold 1: roc_auc = 0.7914 | 44 features
+  params: {'model__C': 0.11120678006498103, 'model__max_iter': 2000}
+  roc_auc = 0.7914 | f1 = 0.7581 | accuracy = 0.7366 | precision = 0.8378 | recall = 0.6923 | average_precision = 0.8655
+fold 2: roc_auc = 0.8130 | 44 features
+  params: {'model__C': 0.31490806419318024, 'model__max_iter': 2000}
+  roc_auc = 0.8130 | f1 = 0.6765 | accuracy = 0.7219 | precision = 0.8313 | recall = 0.5702 | average_precision = 0.8375
+fold 3: roc_auc = 0.7947 | 44 features
+  params: {'model__C': 0.2119043322501048, 'model__max_iter': 2000}
+  roc_auc = 0.7947 | f1 = 0.7013 | accuracy = 0.7039 | precision = 0.7570 | recall = 0.6532 | average_precision = 0.8365
+
+                     mean     std  floor (dummy)
+roc_auc            0.7997  0.0117         0.5000
+f1                 0.7120  0.0419         0.7057
+accuracy           0.7208  0.0164         0.5461
+precision          0.8087  0.0449         0.5461
+recall             0.6386  0.0623         1.0000
+average_precision  0.8465  0.0165         0.5461
+
+final params: {'model__C': 0.05423185466354641, 'model__max_iter': 2000}
+final model features (44): ['Total Liquido', 'Total Desc_ Global', 'Custo', 'N_ Detalhes', 'invoice_count_current_purchase', 'days_since_previous_purchase', 'customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_mean_purchase_value', 'prior_std_purchase_value', 'prior_min_purchase_value', 'prior_max_purchase_value', 'prior_mean_gap_days', 'prior_std_gap_days', 'purchase_count_30d', 'spend_30d', 'purchase_count_90d', 'spend_90d', 'purchase_count_180d', 'spend_180d', 'purchase_count_365d', 'spend_365d', 'random_noise', 'shipping_ratio', 'tax_ratio', 'price_vs_mean', 'recency_ratio', 'discount_rate', 'month_sin', 'month_cos', 'dayofweek_sin', 'dayofweek_cos', 'year', 'prior_mean_purchase_value_was_missing', 'prior_std_purchase_value_was_missing', 'prior_std_gap_days_was_missing', 'days_since_previous_purchase_was_missing', 'payment_type', 'salesperson', 'commercial_zone', 'transport_method', 'warehouse', 'document_series']
+
+===== regression =====
+model:
+  type: ridge
+  params: {}
+  log_target: false
+metric: neg_root_mean_squared_error
+tune: true
+preprocessing:
+  numeric_imputer:
+    name: median
+    params: {}
+  categorical_imputer: constant
+  scaler: robust
+  categorical_scaler: standard
+  encoder: target
+  min_category_frequency: 0.005
+anomaly:
+  enabled: false
+  method: lof
+  n_neighbors: 20
+feature_selection:
+  enabled: true
+  method: rfe
+  params: {}
+
+fold 1: neg_root_mean_squared_error = -1877.1323 | 28 features
+  params: {'model__alpha': 170.62196398264075, 'select__n_features_to_select': 28}
+  neg_root_mean_squared_error = -1877.1323 | neg_mean_absolute_error = -1242.6504 | r2 = 0.4274
+fold 2: neg_root_mean_squared_error = -2106.8398 | 32 features
+  params: {'model__alpha': 822.8971234159213, 'select__n_features_to_select': 32}
+  neg_root_mean_squared_error = -2106.8398 | neg_mean_absolute_error = -1330.2347 | r2 = 0.4890
+fold 3: neg_root_mean_squared_error = -2310.4612 | 26 features
+  params: {'model__alpha': 60.78913284779841, 'select__n_features_to_select': 26}
+  neg_root_mean_squared_error = -2310.4612 | neg_mean_absolute_error = -1424.1744 | r2 = 0.4533
+
+                                  mean       std  floor (dummy)
+neg_root_mean_squared_error -2098.1444  216.7953     -2879.6012
+neg_mean_absolute_error     -1332.3532   90.7805     -1833.6830
+r2                              0.4566    0.0309        -0.0206
+
+final params: {'model__alpha': 376.1905521840463, 'select__n_features_to_select': 11}
+final model features (11): ['customer_tenure_days', 'prior_purchase_count', 'prior_total_spend', 'prior_max_purchase_value', 'spend_90d', 'spend_180d', 'spend_365d', 'shipping_ratio', 'discount_rate', 'month_sin', 'payment_type']

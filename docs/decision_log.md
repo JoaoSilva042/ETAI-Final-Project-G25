@@ -4,7 +4,8 @@ Document *why* decisions were made, not only the final settings.
 
 ## D-001 — Do not commit raw CSVs (2026-11-02)
 **Status:** Adopted for initial repository.  
-**Reason:** Prevent accidental public distribution of assignment data. Keep the project reproducible via a documented import command; Git only tracks code and documentation.
+**Reason:** Prevent accidental public distribution of assignment data. Keep the project reproducible via a documented import command; Git only tracks code and documentation.  
+**Superseded (2026-12-19):** the four CSV files are tracked in `data/raw/`, so that whoever clones the repository can run every command without a separate download or import step. The import script (`src/prepare_data.py`) was removed.
 
 ## D-002 — Temporal validation (2026-11-02)
 **Status:** Proposal, NOT finalized.  
@@ -116,3 +117,132 @@ A change is kept only if it improves the mean of the task's main metric by more 
 ## D-021 — One report file per run (2026-12-18)
 **Status:** Adopted.  
 **Decision:** besides the scoreboard row, each run writes `outputs/runs/run_<run>.txt` (same run id as the scoreboard): the task config, per fold the score, tuned parameters, all metrics and number of features, the mean/std of every metric next to the dummy floor, the final parameters and the final model's features, and the OOF F1 threshold. Run id changed to `YYYY-MM-DD_HH-MM-SS` (no `:`, valid file name on Windows).
+
+## D-022 — Phase 1 results for logistic/ridge and xgboost (2026-12-18)
+**Status:** Done.  
+Means over the 3 outer folds (feature selection and anomaly scoring off).
+
+| Run | Classification (ROC AUC) | Regression (RMSE) |
+|---|---|---|
+| Baseline: logistic / ridge, `tune: false` (sklearn defaults `C=1`, `alpha=1`) | 0.7999 | -2179 |
+| Logistic / ridge, tuned | 0.7990 | -2182 |
+| Xgboost, tuned (wider ranges, see below) | 0.7974 | -2292 |
+
+Tuning the linear models does not improve on the defaults: the chosen `C` ranges from 0.03 to 3.5 across folds and `alpha` from 56 to 482 with almost no change in score, so the score surface is flat in the regularization strength. No leakage found: no target or ID column among the features, feature engineering is row-wise, all preprocessing is fitted inside the pipeline per fold, and the 90-day gap between outer train and validation matches the target horizon. The best single feature (`purchase_count_365d`) has AUC 0.75 on its own; the signal is concentrated in a few monotonic history features, which a linear model already captures.  
+**Xgboost search ranges widened** (both tasks): `learning_rate` low 0.01 → 0.001, `reg_lambda` high 10 → 100, `n_estimators` high 600 → 2000. With the old ranges `learning_rate` sat at the lower edge (0.011, three times) and `reg_lambda` near the upper edge (7.9–8.6). After widening, nothing sits at an edge. Classification AUC moved 0.795 → 0.797 (no real change).  
+Runs are reproducible: repeating a run with the same seed gives identical scores and parameters.
+
+## D-023 — Regression target not log-transformed (2026-12-18)
+**Status:** Adopted.  
+**Decision:** `log_target: false`. The business question is to get the big spenders right, and RMSE in euros is the metric that weights those errors most. Training on log(spend) would optimize relative errors and treat a 50% miss on a 100 € customer the same as on a 10 000 € customer. A run with `log_target: true` is optional, only if time allows.
+
+## D-024 — Feature selection results (2026-12-18)
+**Status:** Adopted.  
+**Criterion:** a selector replaces the current choice only if it wins on at least 2 of the 3 outer folds and on the mean.  
+**Logistic / ridge:** no selector beats "no selection". Classification AUC: none 0.7990, `l1` 0.7973, `rfe` 0.7960, `vote` 0.7927, `model` 0.7919. Regression RMSE: none -2182, `rfe` -2171, `vote` -2190, `model` -2198, `l1` -2218. `rfe` wins on the mean but only on fold 3 (loses folds 1 and 2): treated as noise. **Decision: selection off for both linear models.**  
+**Xgboost, classification:** `model` 0.7935 vs none 0.7974. **Decision: selection off.**  
+**Xgboost, regression:** `model` -2092 (folds -1829 / -2025 / -2421) vs none -2292 (-1904 / -2162 / -2809): better on all 3 folds, and better than ridge on 2 of 3. `vote` (after the fix below) -2240 and `kbest` -2338 lose on all 3 folds against `model`. `rfe` and `l1` were not run on xgboost: both judge features with a linear model (Ridge / Lasso), which does not match a tree model, and each extra method tried on the same 3 folds increases the chance of picking a winner by luck. **Decision: `model` for xgboost regression.** The final model keeps 5 features (`prior_total_spend`, `purchase_count_180d`, `spend_180d`, `spend_365d`, `month_sin`); `random_noise` is dropped in both tasks. With few regression rows (1600–2400 per fold), removing weak features limits overfitting; `kbest` also kept few features (13–20) and still lost, so it is which features, not only how many: `model` ranks them with a random forest, which sees features jointly, while `kbest` scores each one alone.  
+**Bug fixed in `VoteSelector`:** its L1 judge used `l1_strength = 0.01` for both tasks. That is a strong `C` for classification but a near-zero `alpha` for the Lasso in regression, so no coefficient reached zero, every feature got the L1 vote and, with `min_votes: 1`, nothing was removed (40 of 40 features). `build_selector` now passes a task-specific default (0.01 for classification, 10.0 for regression), the same rule the `l1` method already used. After the fix the vote keeps 35–37 features.
+
+## D-025 — Anomaly scoring results (2026-12-18)
+**Status:** Adopted.  
+`AnomalyScore` appends one column (`anomaly_score`); no rows are removed.  
+**Xgboost:** classification (no selection) isolation forest 0.7988, LOF 0.7982, off 0.7974 — gains far below the fold-to-fold std (0.0065). Regression (`model` selection) isolation forest -2356 and LOF -2167, both worse than off (-2092); with isolation forest fold 3 jumps to -3158 (R² -0.02). Likely cause: the detector is fitted on the past, the fold-3 validation period (Oct 2022 – Sep 2023) looks "unusual" to it, and the trees split on a column whose meaning has shifted.  
+**Logistic / ridge:** isolation forest gives the same scores as off to the 3rd–4th decimal (the regularized model gives the column a near-zero coefficient); LOF is slightly worse (0.7963, -2185).  
+**Decision: anomaly scoring off for all models.** Simpler pipeline, no consistent gain.  
+**Open point:** fold 3 is the worst fold for every regression model. RMSE worsens much more than MAE there (31% vs 13% against fold 1 for xgboost + `model`), which points to a few very large errors; hypothesis (not yet checked): a few customers in that period spent far above anything seen in training.
+
+## D-026 — Acceptance rule for experiments (2026-12-18)
+**Status:** Adopted (replaces the last line of D-020).  
+**Decision:** a change is kept if it beats the current choice on at least 2 of the 3 outer folds **and** on the mean (updated 2026-12-20: winning two folds by a hair while losing the mean is not an improvement). If several options pass, the one with the best mean wins. The gain must also justify the extra cost: a near-tie that makes the pipeline heavier or slower is not kept. Comparing fold by fold is preferred over "mean gain larger than the fold-to-fold std": the std mostly measures how much harder one period is than another, which cancels out when two configurations are compared on the same fold.
+
+## D-027 — Preprocessing results for xgboost (2026-12-18)
+**Status:** Adopted.  
+One change at a time against the D-024/D-025 configuration (classification: no selection; regression: `model` selection; anomalies off). Scaler not tested: trees only use the order of values. `mean` imputer, `iterative_rf` and the categorical imputer not tested (near-duplicate of median / too slow / D-018 shows missing categoricals carry no target signal).
+
+| Change | Classification AUC (folds; mean) | Regression RMSE (folds; mean) |
+|---|---|---|
+| current (`median`, `target`) | 0.7935 / 0.8048 / 0.7938; 0.7974 | -1829 / -2025 / -2421; -2092 |
+| `encoder: ordinal` | 0.7850 / 0.7807 / 0.7951; 0.7869 | -1968 / -2181 / -2458; -2202 |
+| `encoder: onehot` (88 columns) | 0.7941 / 0.8094 / 0.7886; 0.7974 | -1926 / -2130 / -2446; -2167 |
+| `numeric_imputer: knn` | 0.7926 / 0.8059 / 0.7939; 0.7975 | -1980 / -2196 / -2478; -2218 |
+| `numeric_imputer: iterative` | 0.7963 / 0.8056 / 0.7989; 0.8002 | -1929 / -2231 / -2580; -2247 |
+
+**Decision:** `target` encoder in both tasks (one-hot only ties on the mean with twice the columns). Classification: `iterative` imputer (wins all 3 folds, best mean among the options that pass). Regression: `median` (wins all 3 folds against every alternative; with only 5 features and few rows, imputing "plausible" values for structurally missing history adds noise).  
+**Check:** the `IterativeImputer` prints "invalid value encountered in dot" (from its internal `BayesianRidge`) in some inner folds. Fitted on the whole dev set it leaves 0 NaN and 0 inf and converges in 3 iterations, so the warning does not leave missing values for xgboost to handle on its own.
+
+## D-028 — Data issues found while checking the imputer (2026-12-18)
+**Status:** Open (for the EDA owner).  
+1. **`spend_365d` larger than `prior_total_spend` in 39 train rows (9 in test).** Spending in the last 365 days cannot exceed total prior spending. These values are also oddly precise (e.g. 117091.998718) and reach 522 933 €, while `prior_total_spend` maxes at 205 864 €. Proposed cross rule: `spend_365d <= prior_total_spend` (same for the 30/90/180-day windows and the counts against `prior_purchase_count`). Because the same problem exists in test, the broken value should be set to missing and imputed, not the row dropped.  
+2. **Fold 3 of the regression (validation Oct 2022 – Sep 2023):** among returning customers, mean `spend_next_90d` is 2263 € vs 2096 € and 2106 € in folds 1–2, p99 is similar (13 702 vs 11 186 / 14 209), but the maximum is 24 998 € vs 15 595 / 16 248. One or a few customers above anything seen in training explain the larger RMSE without a matching MAE increase.
+
+## D-029 — The spend_365d cleaning rule stays (2026-12-18)
+**Status:** Adopted (closes point 1 of D-028).  
+The cross rule `spend_365d <= prior_total_spend` sets the 39 impossible train values (7 in test) to missing; they are then imputed. Effect, same configurations before → after the rule:
+
+| Model | Fold 1 | Fold 2 | Fold 3 | Mean |
+|---|---|---|---|---|
+| Logistic (AUC) | 0.7888 → 0.7889 | 0.8111 → 0.8120 | 0.7972 → 0.7972 | 0.7990 → 0.7993 |
+| Ridge (RMSE) | -1923 → -1903 | -2269 → -2105 | -2353 → -2307 | -2182 → -2105 |
+| Xgboost, `iterative` (AUC) | 0.7963 → 0.7944 | 0.8056 → 0.8040 | 0.7989 → 0.7932 | 0.8002 → 0.7972 |
+| Xgboost, `model` + `median` (RMSE) | -1829 → -1832 | -2025 → -2327 | -2421 → -2588 | -2092 → -2249 |
+
+The linear models improve (extreme values pull a linear coefficient; ridge gains on all 3 folds), xgboost gets worse (for trees the broken values were simply "the largest", i.e. the biggest customers, and imputing the median removes that signal). Truncating at `prior_total_spend` instead of setting to missing was considered (it would likely keep both effects) but rejected: the values are impossible, so they are treated as unknown rather than replaced by a guess that still depends on the corrupted number. Consequence: the xgboost settings in D-024/D-027 were chosen on the data before this rule.
+
+## D-030 — How the holdout is used (2026-12-18)
+**Status:** Adopted.  
+**Decision:** the candidates (per task) are chosen with the nested CV. The holdout is opened in the `--final` run to check that the chosen model does not overfit: its holdout score is compared with its mean CV score. If it drops by more than the fold-to-fold variation seen in the CV (about 0.01 ROC AUC for classification, about 200 € RMSE for regression), we go back and revise the choice. Small differences between candidates on the holdout do not change the choice. If the holdout is used to revise a model, this is stated in the report, and from then on the only fully independent estimate is the Kaggle test set. Multiple Kaggle submissions are used as a check, not to pick a model from the public leaderboard.
+
+## D-031 — clientes.csv analysed, not integrated (2026-12-18)
+**Status:** Adopted.  
+All train and test customers appear in `clientes.csv` (1143 customers). Column check against the classification target (in-sample, so optimistic; each customer has several rows):
+
+| Column | Filled | Distinct values | Signal |
+|---|---|---|---|
+| `customer_type` | 0% | 0 | empty |
+| `country_or_region` | 100% | 7 | none (AUC of the per-group repeat rate 0.51; almost all rows in one country) |
+| `company_name`, `address`, `postal_code`, `street`, `city` | 48–100% | 417–1141 | close to one value per customer: an identifier, not a feature |
+| `commercial_region` | 90% | 33 | repeat rate 0.44–0.94 across regions; AUC 0.62 |
+| `customer_since_year` | 100% | 12 | AUC 0.59 |
+
+For comparison, `salesperson` (already used) gives 0.60 and `commercial_zone` 0.51. `commercial_region` overlaps little with `commercial_zone` (normalized mutual information 0.17), and `customer_since_year` correlates only weakly with `customer_tenure_days` (Spearman ρ = -0.29), so both carry some information that is not already in the features. Part of the region signal may just be a handful of loyal customers (the 0.94 region has 10 customers), which the history features already capture.  
+**Decision:** not integrated, for lack of time before the deadline (it needs a join on `customer_id` for train and test and new runs for every candidate). Noted as the most promising extension in the report.
+
+## D-032 — Preprocessing results for logistic/ridge (2026-12-18)
+**Status:** Adopted.  
+On the data after D-029, one change at a time against `median` / `constant` / `robust` / `standard` / `target` (no selection, no anomalies).
+
+| Change | Logistic AUC (folds; mean) | Ridge RMSE (folds; mean) |
+|---|---|---|
+| current | 0.7889 / 0.8120 / 0.7972; 0.7993 | -1903 / -2105 / -2307; -2105 |
+| `scaler: standard` | 0.7893 / 0.8124 / 0.7931; 0.7982 | -1891 / -2121 / -2319; -2110 |
+| `encoder: onehot` | 0.7583 / 0.7860 / 0.7753; 0.7732 | -1911 / -2163 / -2284; -2119 |
+| `numeric_imputer: knn` | 0.7887 / 0.8145 / 0.7962; 0.7998 | -1896 / -2088 / -2305; -2096 |
+| `numeric_imputer: iterative` | 0.7900 / 0.8133 / 0.7973; 0.8002 | -1917 / -2115 / -2305; -2109 |
+
+**Decision: keep the current preprocessing for both linear models.** `standard` wins two logistic folds by 0.0004 each but loses the third by 0.004 and the mean (it does make the logistic converge much faster: 23 s instead of 2 min). One-hot loses badly in the logistic: `categorical_scaler: standard` turns a rare-category dummy into values around 14, so the uniform L2 penalty makes large weights on rare categories cheap and the model overfits (Optuna picked `C` at the lower edge, 0.001, in fold 3). `iterative` (logistic) and `knn` (ridge) improve on all 3 folds but by a negligible margin (+0.0009 AUC, 9 €) at a much higher cost (16 min and 5 min instead of 2 min per run), so by the cost clause of D-026 they are not kept. `ordinal` (arbitrary numbers taken as a linear effect) and `scaler: none` (very different feature scales under one penalty) were not run.
+
+## D-033 — Ridge + RFE becomes the regression candidate (2026-12-20)
+**Status:** Adopted (revises the ridge part of D-024).  
+On the data after D-029, the oblique-forest runs of 2026-12-20 also ran ridge with each feature selector. Ridge + RFE against ridge without selection (2026-12-18 21:25:49), same data:
+
+| | Fold 1 | Fold 2 | Fold 3 | Mean |
+|---|---|---|---|---|
+| Ridge, no selection | 1903 | 2105 | 2307 | 2105 |
+| Ridge + RFE (run 2026-12-20 12:16:15) | 1897 | 2055 | 2298 | 2083 |
+
+RFE wins on all three folds (by €6, €50 and €9). On the data before D-029 it only won fold 3 (D-024); the impossible `spend_365d` values were distorting the recursive elimination, which ranks features by the size of linear coefficients. The final model keeps 7 features: `customer_tenure_days`, `prior_total_spend`, `spend_90d`, `spend_365d`, `shipping_ratio`, `discount_rate`, `month_sin`.  
+**Decision:** the regression candidate is ridge + RFE (median / constant / robust / standard / target, no anomaly score). The gain is small but consistent, and the model becomes simpler to explain.
+
+## D-034 — Ridge with log target tested; random forest rechecked on the cleaned data (2026-12-20)
+**Status:** Done.  
+**Ridge with `log_target: true`** (three runs of 2026-12-20, paired with the oblique forest): best mean RMSE 3205 (folds 2379 / 4509 / 2727), worse than the dummy floor (2880) and far from ridge on euros (2105). Back-transforming with `expm1` turns small errors on the log scale into very large errors in euros (fold 2), and the tuned `alpha` sat at both edges of its range. This confirms D-023: `log_target: false`.  
+**Random forest on the data after D-029:** the chosen configurations, first run without the `spend_365d` rule, were rerun with it (run 2026-12-20 12:42:46). Classification (LOF, no selection): 0.7924 / 0.8022 / 0.8002 → 0.7901 / 0.7992 / 0.7961, mean 0.7982 → 0.7951. Regression (no selection, no anomaly score): 1876 / 2117 / 2646 → 1868 / 2105 / 2898, mean 2213 → 2290. As with XGBoost (D-029), the trees lose the "largest customer" signal carried by the impossible values. Iterative imputation for the random forest was not run: its gain on XGBoost (+0.003) would not close the gap to logistic regression (0.004).
+
+## D-035 — Missing-value indicators for customers without history (2026-12-20)
+**Status:** Implemented in `config.yaml`; results pending.  
+**Problem:** the history columns are missing by construction for customers with 0, 1 or 2 previous purchases (21.8% of the training rows): there is no previous value, gap or spread to compute. Imputing the median made these customers look like regular ones. Trees can isolate them by splitting on `prior_purchase_count`; linear models cannot.  
+**Evidence:** after cleaning and feature engineering, the missing values of three columns match these groups row by row, in train and test (0 differences): `prior_mean_purchase_value` ⇔ 0 purchases, `prior_std_purchase_value` ⇔ at most 1, `prior_std_gap_days` ⇔ at most 2. `days_since_previous_purchase` is missing for all new customers plus 209 training rows with history.  
+**Change (config only):** `feature_engineering.missing_indicators` lists these four columns and the four `<column>_was_missing` columns are added to `numeric_features`. The indicators are created before imputation, so they reach the client the same way.  
+**Not adopted:** filling the structural gaps with an out-of-range value (-1). With an indicator it does not change the linear models, the expected gain for trees is small, and it would need new code close to the deadline.  
+**Results:** to add — finalists with `tune: false` and their best parameters, same folds, with and without the indicators.

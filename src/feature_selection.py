@@ -59,8 +59,10 @@ def build_selector(sel_config, task, seed):
     if name == "none":
         return None
     if name == "vote":
+        # C na classificação (pequeno = forte), alpha na regressão (grande = forte)
+        default = 0.01 if task == "classification" else 10.0
         return VoteSelector(task=task, min_votes=p.get("min_votes", 2),
-                            l1_strength=p.get("l1_strength", 0.01), random_state=seed)
+                            l1_strength=p.get("l1_strength", default), random_state=seed)
     if name == "kbest":
         # Filter: as k features com mais informação mútua com o target (sem modelo)
         score = mutual_info_classif if task == "classification" else mutual_info_regression
