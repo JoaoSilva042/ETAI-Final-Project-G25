@@ -51,8 +51,8 @@ def train_task(X, y, dates, config, task, seed):
         
         X_tr, y_tr, d_tr = X.iloc[tr], y.iloc[tr], dates.iloc[tr]   
         X_va, y_va = X.iloc[va], y.iloc[va]
-        print(f"fold {i + 1}: treino {d_tr.min().date()} → {d_tr.max().date()} ({len(X_tr)}) | "
-              f"validação começa em {start} ({len(X_va)})")
+        print(f"fold {i + 1}: training {d_tr.min().date()} -> {d_tr.max().date()} ({len(X_tr)}) | "
+              f"validation starts in {start} ({len(X_va)})")
 
         splits = inner_splits(d_tr, start, config)
         print("   inner:", [(len(a), len(b)) for a, b in splits])
