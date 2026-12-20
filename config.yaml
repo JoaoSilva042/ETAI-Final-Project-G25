@@ -11,21 +11,21 @@ data:
 
 tasks:
   classification:
-    model: {type: random_forest, params: {}}   # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
+    model: {type: xgboost, params: {}}   # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
     metric: roc_auc                                  # decisão B: o threshold do F1 escolhe-se depois
     tune: true                                    # false: usa os params acima, sem Optuna
     preprocessing:
-      numeric_imputer: {name: median, params: {}}    # median | mean | knn | iterative | iterative_rf
+      numeric_imputer: {name: iterative, params: {}}    # median | mean | knn | iterative | iterative_rf
       categorical_imputer: constant                  # constant | most_frequent
       scaler: robust                              # standard | robust | none
       categorical_scaler: standard
       encoder: target                              # onehot | ordinal | target
       min_category_frequency: 0.005
-    anomaly: {enabled: true, method: lof, n_neighbors: 20}   # isolation_forest | lof
+    anomaly: {enabled: false, method: lof, n_neighbors: 20}   # isolation_forest | lof
     feature_selection: {enabled: false, method: model, params: {}}          # vote | kbest | model | l1 | rfe
 
   regression:
-    model: {type: random_forest, params: {}, log_target: false}   # dummy | ridge | random_forest | adaboost | xgboost
+    model: {type: xgboost, params: {}, log_target: false}   # dummy | ridge | random_forest | adaboost | xgboost
     metric: neg_root_mean_squared_error
     tune: true
     preprocessing:
@@ -36,7 +36,7 @@ tasks:
       encoder: target
       min_category_frequency: 0.005
     anomaly: {enabled: false, method: lof, n_neighbors: 20}
-    feature_selection: {enabled: false, method: model, params: {}}
+    feature_selection: {enabled: true, method: model, params: {}}
 
 
 cleaning:
@@ -315,7 +315,7 @@ outputs:
   test_regression_predictions: outputs/test_regression_predictions.csv
   test_predictions_full: outputs/test_predictions_full.csv
   figures_dir: outputs/figures
-  scoreboard: outputs/runs.csv
+  scoreboard: outputs/runs_final.csv
   runs_dir: outputs/runs
 
 

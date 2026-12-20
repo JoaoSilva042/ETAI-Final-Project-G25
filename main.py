@@ -9,7 +9,7 @@ from sklearn.exceptions import ConvergenceWarning
 from src.cleaning import clean_dataset
 from src.feature_engineering import feature_engineering
 from src.split import split_dev_holdout, split_XY
-from src.train import train_task, train_full, choose_threshold
+from src.train import train_task, train_full, choose_threshold, final_oof_probabilities
 from src.artifacts import update_metadata, save_task_model
 from src.results import save_scores, save_run
 from src.utils import load_config, resolve_path
@@ -79,7 +79,7 @@ def main():
         print("fold_scores:", res["fold_scores"])
 
     # choose the threshold for the F1
-    oof = results["classification"]["oof"]
+    oof = final_oof_probabilities(X_dev, y_class_dev, results["classification"])
     threshold, best_f1 = choose_threshold(oof["y_true"], oof["y_pred"])
     print(f"threshold = {threshold:.2f} | F1 = {best_f1:.3f}")
 

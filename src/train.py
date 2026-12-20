@@ -112,8 +112,24 @@ def train_task(X, y, dates, config, task, seed):
 
 
 
+def final_oof_probabilities(X, y, result):
+    # Out-of-fold probabilities of the FINAL configuration, used to choose the F1 threshold.
+    # The fold models in train_task each have their own hyperparameters; the threshold must come
+    # from models with the same hyperparameters as the final model (final_params).
+    # clone() gives an unfitted copy of the final pipeline that keeps those hyperparameters.
+    parts = []
+    for tr, va in result["outer_splits"]:
+        model = clone(result["final_model"]).fit(X.iloc[tr], y.iloc[tr])
+        parts.append(pd.DataFrame({"y_true": y.iloc[va].values,
+                                   "y_pred": model.predict_proba(X.iloc[va])[:, 1]}))
+    return pd.concat(parts, ignore_index=True)
+
+
 def choose_threshold(y_true, y_prob):
-    thresholds = np.arange(0.05, 0.96, 0.01)
+    # candidate thresholds: a fixed grid plus the quantiles of the probabilities themselves,
+    # so the search still works when a model's probabilities sit in a narrow band
+    thresholds = np.unique(np.concatenate([np.arange(0.05, 0.96, 0.01),
+                                           np.quantile(y_prob, np.linspace(0.01, 0.99, 99))]))
     scores = [f1_score(y_true, (y_prob >= t).astype(int)) for t in thresholds]       
     best = np.argmax(scores)                             
     return float(thresholds[best]), float(scores[best])
