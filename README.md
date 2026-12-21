@@ -23,6 +23,13 @@ the pipeline:
 The experiments and the choice of the final models are documented in
 [`notebooks/03_Model_Optimisation_and_Selection.ipynb`](notebooks/03_Model_Optimisation_and_Selection.ipynb).
 
+## Final models
+
+| Task | Model | Cross-validation | Holdout (2024 onwards) |
+|---|---|---|---|
+| Classification | XGBoost with LOF anomaly score and vote feature selection | ROC-AUC 0.800 | ROC-AUC 0.803, F1 0.788 |
+| Regression | Ridge with all features | RMSE 2106 € | RMSE 1863 €, MAE 1129 €, R² 0.591 |
+
 ## Project structure
 
 ```text
@@ -239,6 +246,13 @@ indicators, created before imputation, mark them: `prior_mean_purchase_value_was
 `prior_std_purchase_value_was_missing`, `prior_std_gap_days_was_missing` and
 `days_since_previous_purchase_was_missing`. The median made these customers look like regular
 ones, and linear models cannot recover that from `prior_purchase_count`.
+
+### Why `clientes.csv` is not used
+
+Most of its columns are the customer's name and location, many of them with almost one value per
+customer, and `customer_type` is empty. The only two that looked relevant were `commercial_region` and `customer_since_year`. We thought that most of their
+information was already covered by the main dataset, through the purchase history and
+`customer_tenure_days`, so we did not include them. Testing them further is a possible improvement.
 
 ## Model evaluation
 
