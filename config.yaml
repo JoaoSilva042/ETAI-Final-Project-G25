@@ -11,9 +11,9 @@ data:
 
 tasks:
   classification:
-    model: {type: logistic_regression, params: {}}   # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
+    model: {type: xgboost, params: {n_estimators: 55, learning_rate: 0.10978922294396802, max_depth: 3, min_child_weight: 25.913489354434944, subsample: 0.5315885110781091, colsample_bytree: 0.8225583242916082, reg_lambda: 2.3079364848049115}}   # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
     metric: roc_auc                                  # decisão B: o threshold do F1 escolhe-se depois
-    tune: true                                    # false: usa os params acima, sem Optuna
+    tune: false                                   # false: usa os params acima, sem Optuna (fixados com o tuning da run 2026-12-21_03-40-15)
     preprocessing:
       numeric_imputer: {name: median, params: {}}    # median | mean | knn | iterative | iterative_rf
       categorical_imputer: constant                  # constant | most_frequent
@@ -21,13 +21,13 @@ tasks:
       categorical_scaler: standard
       encoder: target                              # onehot | ordinal | target
       min_category_frequency: 0.005
-    anomaly: {enabled: false, method: lof, n_neighbors: 20}   # isolation_forest | lof
-    feature_selection: {enabled: false, method: model, params: {}}          # vote | kbest | model | l1 | rfe
+    anomaly: {enabled: true, method: lof, n_neighbors: 20}   # isolation_forest | lof
+    feature_selection: {enabled: true, method: vote, params: {min_votes: 1}}          # vote | kbest | model | l1 | rfe
 
   regression:
-    model: {type: ridge, params: {}, log_target: false}   # dummy | ridge | random_forest | adaboost | xgboost
+    model: {type: ridge, params: {alpha: 481.89235097982663}, log_target: false}   # dummy | ridge | random_forest | adaboost | xgboost
     metric: neg_root_mean_squared_error
-    tune: true
+    tune: false                                   # alpha fixado com o tuning da run 2026-12-21_03-40-15
     preprocessing:
       numeric_imputer: {name: median, params: {}}
       categorical_imputer: constant
@@ -254,13 +254,13 @@ tuning:
         model__learning_rate: {type: float, low: 0.01, high: 1.0, log: true}
 
       xgboost:
-        model__n_estimators: {type: int, low: 50, high: 2000, log: true}
-        model__learning_rate: {type: float, low: 0.001, high: 0.3, log: true}
+        model__n_estimators: {type: int, low: 50, high: 600, log: true}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: true}
         model__max_depth: {type: int, low: 2, high: 8}
         model__min_child_weight: {type: float, low: 1.0, high: 50.0, log: true}
         model__subsample: {type: float, low: 0.5, high: 1.0}
         model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
-        model__reg_lambda: {type: float, low: 0.01, high: 100.0, log: true}
+        model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
 
     regression:
       ridge:
@@ -279,13 +279,13 @@ tuning:
         model__loss: {type: categorical, choices: ["linear", "square", "exponential"]}
 
       xgboost:
-        model__n_estimators: {type: int, low: 50, high: 2000, log: true}
-        model__learning_rate: {type: float, low: 0.001, high: 0.3, log: true}
+        model__n_estimators: {type: int, low: 50, high: 600, log: true}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: true}
         model__max_depth: {type: int, low: 2, high: 8}
         model__min_child_weight: {type: float, low: 1.0, high: 50.0, log: true}
         model__subsample: {type: float, low: 0.5, high: 1.0}
         model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
-        model__reg_lambda: {type: float, low: 0.01, high: 100.0, log: true}
+        model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
 
     # Parâmetros da seleção: usados conforme o método escolhido em feature_selection.method
     feature_selection:

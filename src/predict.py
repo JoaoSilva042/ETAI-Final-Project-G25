@@ -143,6 +143,7 @@ def predict_single_purchase(config_path=None, input_path=None, row_id=None, vari
         "return_probability": round(float(pred["return_probability"]), 4),
         "threshold_used": round(threshold, 4),
         "repeat_purchase_90d": int(pred["repeat_purchase_90d"]),
-        "expected_spend_next_90d_eur": round(float(pred["spend_next_90d"]), 2),
-        "spend_if_returns_eur": round(float(pred["spend_if_returns"]), 2),
+        "spend_next_90d_eur": round(float(pred["spend_next_90d"]), 2),         # gasto previsto se a decisão for "volta", senão 0
+        "spend_if_returns_eur": round(float(pred["spend_if_returns"]), 2),     # gasto previsto caso o cliente volte
+        "expected_value_eur": round(float(pred["expected_value"]), 2),         # probabilidade x gasto se voltar
     }

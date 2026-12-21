@@ -33,7 +33,7 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
             self.detector_ = LocalOutlierFactor(n_neighbors=self.n_neighbors, novelty=True)
         else:
             raise ValueError(f"Unknown anomaly method: {self.method}. Options: isolation_forest, lof")
-        self.detector_.fit(X)
+        self.detector_.fit(np.asarray(X))                 # without column names: transform may receive plain arrays
         self.n_features_in_ = np.asarray(X).shape[1]
         return self
 
@@ -45,7 +45,7 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
         return self.transform(X)
 
     def transform(self, X):
-        return np.column_stack([X, -self.detector_.score_samples(X)])
+        return np.column_stack([X, -self.detector_.score_samples(np.asarray(X))])
 
     def get_feature_names_out(self, input_features=None):
         if input_features is None:
