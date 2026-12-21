@@ -66,7 +66,7 @@ The experiments and the choice of the final models are documented in
 │   ├── runs_final.csv        # scoreboard on the final data: one row per task per run
 │   ├── runs/                 # full report of each run
 │   └── figures/              # holdout plots and explanations of the final models
-└── notebooks/                # EDA (01, 02) and experiment summary (03)
+└── notebooks/                # EDA (01), experiment summary (03) and explainability (04)
 ```
 
 ## Environment setup

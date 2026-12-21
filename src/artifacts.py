@@ -7,6 +7,7 @@ There are two variants, in artifacts/models/<variant>/:
 
 from __future__ import annotations
 
+import copy
 import importlib.metadata
 import json
 import platform
@@ -16,6 +17,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import sklearn
+from sklearn.base import clone
+from sklearn.pipeline import Pipeline
 
 from src.utils import resolve_path
 
@@ -33,12 +36,39 @@ def variant_dir(config: dict, variant: str) -> Path:
     return resolve_path(config["artifacts"]["models_dir"]) / variant
 
 
+def _xgboost_model(model):
+    """The XGBoost model in the last pipeline step, or None. With log_target it is inside a TransformedTargetRegressor."""
+    inner = getattr(model, "regressor_", model)
+    return inner if hasattr(inner, "save_model") else None
+
+
 def save_task_model(pipeline: object, task: str, config: dict, variant: str) -> Path:
     folder = variant_dir(config, variant)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / TASK_FILES[task]
+    model = pipeline[-1]
+    xgb_model = _xgboost_model(model)
+    if xgb_model is not None:
+        # A pickled XGBoost model may not load on another operating system, so it is saved in
+        # XGBoost's own JSON format and the pickle keeps only an unfitted copy of it
+        xgb_model.save_model(path.with_suffix(".json"))
+        if xgb_model is model:
+            model = clone(model)
+        else:
+            model = copy.copy(model)
+            model.regressor_ = clone(xgb_model)
+        pipeline = Pipeline(pipeline.steps[:-1] + [(pipeline.steps[-1][0], model)])
+    else:
+        path.with_suffix(".json").unlink(missing_ok=True)  # left by an earlier XGBoost run
     joblib.dump(pipeline, path)
     return path
+
+
+def load_task_model(path: Path) -> object:
+    pipeline = joblib.load(path)
+    if path.with_suffix(".json").is_file():
+        _xgboost_model(pipeline[-1]).load_model(path.with_suffix(".json"))
+    return pipeline
 
 
 def update_metadata(config: dict, variant: str, **fields) -> Path:
@@ -76,4 +106,4 @@ def load_artifacts(config: dict, variant: str) -> tuple[object, object, dict]:
             f"scikit-learn version differs from training (trained={saved}, current={sklearn.__version__}).",
             RuntimeWarning,
         )
-    return joblib.load(clf_path), joblib.load(reg_path), metadata
+    return load_task_model(clf_path), load_task_model(reg_path), metadata
