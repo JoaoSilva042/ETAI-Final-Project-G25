@@ -20,8 +20,7 @@ the pipeline:
 - **answers for a single purchase** through a client interface (probability and decision
   of a repeat purchase, and the expected spend), for new and returning customers.
 
-All modelling decisions and their evidence are recorded in
-[`docs/decision_log.md`](docs/decision_log.md); every experiment is summarised in
+The experiments and the choice of the final models are documented in
 [`notebooks/03_Model_Optimisation_and_Selection.ipynb`](notebooks/03_Model_Optimisation_and_Selection.ipynb).
 
 ## Project structure
@@ -34,10 +33,11 @@ All modelling decisions and their evidence are recorded in
 ├── config.yaml               # every choice that can change without editing code
 ├── requirements.txt
 ├── data/raw/                 # train.csv, test.csv, clientes.csv, sample_submission.csv
+├── data/examples/            # single purchases to try the client interface
 ├── src/
 │   ├── data.py               # reads the CSV files
 │   ├── cleaning.py           # placeholders, validity rules, cross-column rules, duplicates
-│   ├── feature_engineering.py# ratios, date features
+│   ├── feature_engineering.py# ratios, date features, missing-value indicators
 │   ├── split.py              # dev / holdout split and features vs targets
 │   ├── validation.py         # temporal outer folds
 │   ├── tuning.py             # inner folds and Optuna search
@@ -45,20 +45,21 @@ All modelling decisions and their evidence are recorded in
 │   ├── feature_selection.py  # selection methods
 │   ├── models/factory.py     # builds the full pipeline for each model
 │   ├── train.py              # nested CV, final fit, F1 threshold
-│   ├── evaluate.py           # one-time holdout evaluation
+│   ├── evaluate.py           # holdout evaluation of the dev models
+│   ├── explain.py            # SHAP, LIME and permutation importance of the full models
 │   ├── predict.py            # batch and single-purchase prediction
 │   ├── artifacts.py          # saves and loads models and metadata
 │   ├── results.py            # scoreboard and run reports
 │   └── utils.py              # paths and config loading
 ├── artifacts/models/
 │   ├── dev/                  # each task's model, trained on the development period (used for the holdout)
-│   └── full/                 # each task's model, refitted on all labelled rows (used for predictions)
+│   └── full/                 # each task's model, refitted on all labelled rows (used for predictions; included in the repository)
 ├── outputs/
-│   ├── runs.csv              # scoreboard: one row per task per run
+│   ├── runs.csv              # scoreboard of the first experiments (earlier data versions)
+│   ├── runs_final.csv        # scoreboard on the final data: one row per task per run
 │   ├── runs/                 # full report of each run
-│   └── figures/              # holdout plots
-├── notebooks/                # EDA (01, 02) and experiment summary (03)
-└── docs/decision_log.md      # every decision and its evidence
+│   └── figures/              # holdout plots and explanations of the final models
+└── notebooks/                # EDA (01, 02) and experiment summary (03)
 ```
 
 ## Environment setup
@@ -110,13 +111,13 @@ pip install -r requirements.txt
 
 ## Configuration (`config.yaml`)
 
-Every run reads `config.yaml` (or another file passed with `--config`). Nothing in `src/`
-names a column or a model setting; changing the behaviour means changing this file.
+Every run reads `config.yaml` (or another file passed with `--config`). No input column or model
+setting is written in `src/`; changing the behaviour means changing this file.
 
 | Section | What it controls | Example change |
 |---|---|---|
 | `project` | Name and global random seed | `seed: 42` |
-| `data` | Paths to the four CSV files | point `train` to another file |
+| `data` | Paths to the CSV files | point `train` to another file |
 | `tasks` | Per task (`classification`, `regression`): model, primary metric, tuning on/off, preprocessing, anomaly score and feature selection | `model: {type: ridge}`, `feature_selection: {enabled: true, method: model}` |
 | `cleaning` | Placeholder values, validity rules per column, rules between columns, duplicate handling | add `- {column: spend_365d, max: prior_total_spend}` |
 | `feature_engineering` | Ratios, date features, missing-value indicators | add a new ratio with `numerator` / `denominator` |
@@ -124,9 +125,10 @@ names a column or a model setting; changing the behaviour means changing this fi
 | `columns` | ID, customer, date and the two target columns | — |
 | `validation` | Holdout start, 90-day horizon, outer and inner fold dates | change `holdout_start` |
 | `tuning` | Number of Optuna trials, seed and the search space of every model and selector | `n_trials: 30`, widen `model__learning_rate` |
-| `artifacts` | Where models are saved; which variant evaluates (`dev`) and which predicts (`full`) | — |
+| `artifacts` | Where models are saved; which variant predicts (`full`); the holdout always uses `dev` | — |
 | `outputs` | Paths of the scoreboard, run reports, holdout report, submission and figures | — |
 | `evaluation` | Metrics reported for each task | remove `accuracy` from the classification list |
+| `explain` | Explanations on/off, purchases explained one by one, sample sizes | add a purchase ID to `ids` |
 
 Available options:
 
@@ -154,7 +156,7 @@ uv run python main.py
 ```
 
 One run scores the configuration in `config.yaml` for both tasks with nested temporal CV.
-It appends one row per task to `outputs/runs.csv`, writes the full report to
+It appends one row per task to `outputs/runs_final.csv`, writes the full report to
 `outputs/runs/run_<date>_<time>.txt` and saves the models trained on the development
 period in `artifacts/models/dev/`. The holdout is not touched.
 
@@ -166,11 +168,16 @@ uv run python main.py --final
 
 With the chosen configuration in `config.yaml`, this does everything in step 1 and then:
 
-- evaluates the `dev` models **once** on the holdout (`outputs/holdout_evaluation.json`,
+- evaluates the `dev` models on the holdout (`outputs/holdout_evaluation.json`,
   `outputs/holdout_predictions.csv`, plots in `outputs/figures/`);
-- refits both models on all labelled rows and saves them in `artifacts/models/full/`.
+- refits both models on all labelled rows and saves them in `artifacts/models/full/`;
+- explains both `full` models with SHAP, LIME and permutation importance
+  (`outputs/figures/explain_<task>_full/`).
 
-This step must run before steps 3 and 4.
+The final `full` models are included in the repository, so steps 3 and 4 also work right after
+cloning and reproduce our Kaggle submission. Running this step replaces them: XGBoost's row and
+column sampling can differ between operating systems, so a model retrained on another system can
+change a few predictions (46 of the 986 test rows between macOS and Linux).
 
 ### 3. Batch prediction for `test.csv`
 
@@ -178,7 +185,8 @@ This step must run before steps 3 and 4.
 uv run python predict.py
 ```
 
-Uses the `full` models, never retrains, and writes:
+Uses the `full` models, never retrains, and writes the files below. After changing `config.yaml`,
+run `main.py --final` again before predicting, so that the models and the data preparation match.
 
 | File | Content |
 |---|---|
@@ -186,18 +194,22 @@ Uses the `full` models, never retrains, and writes:
 | `outputs/test_regression_predictions.csv` | `ID`, `repeat_purchase_90d`, `spend_next_90d` for the rows predicted to return |
 | `outputs/test_predictions_full.csv` | every row, with the probability and the spend estimate |
 
-`--input <file>` predicts another file with the same columns as `test.csv`.
+`--input <file>` predicts another file with the same columns as `test.csv`; its name is added to
+the output files, so the submission is not overwritten.
 
 ### 4. Client interface (one purchase)
 
 ```bash
 uv run python client.py --id 10000391        # a new customer (no previous purchases)
 uv run python client.py --id 10000006        # a returning customer
-uv run python client.py --input purchase.csv # one purchase in a CSV or JSON file, same columns as test.csv
+uv run python client.py --input data/examples/new_customer.json
+uv run python client.py --input data/examples/returning_customer.csv
 ```
 
-It prints the probability and decision of a repeat purchase and the expected spend in the
-next 90 days. A customer is treated as new when `prior_purchase_count` is 0 or missing.
+`--input` takes one purchase in a CSV or JSON file with the same columns as `test.csv` (`ID` is
+optional). The client prints the probability and decision of a repeat purchase and the expected spend in the
+next 90 days (0 € when the decision is "does not return"), the spend if the customer does return
+and the expected value (probability × spend if returns). `customer_status` is `new_customer` when `prior_purchase_count` is 0 and `unknown` when it is missing.
 
 ## Data cleaning
 
@@ -226,7 +238,7 @@ Most missing history values are structural: customers with 0, 1 or 2 previous pu
 indicators, created before imputation, mark them: `prior_mean_purchase_value_was_missing`,
 `prior_std_purchase_value_was_missing`, `prior_std_gap_days_was_missing` and
 `days_since_previous_purchase_was_missing`. The median made these customers look like regular
-ones, and linear models cannot recover that from `prior_purchase_count` (D-035).
+ones, and linear models cannot recover that from `prior_purchase_count`.
 
 ## Model evaluation
 
@@ -239,7 +251,7 @@ for training once its 90-day target is fully known.
 |---|---|---|---|
 | Development | up to 2023-10-03 | 5,403 | nested CV, tuning and the `dev` models |
 | Gap | 2023-10-04 – 2023-12-31 | 231 | left out: their targets overlap the holdout |
-| Holdout | from 2024-01-01 | 835 | opened in `--final` to check the candidate models for overfitting: their holdout score is compared with their CV score |
+| Holdout | from 2024-01-01 | 835 | used in `--final` to check the candidate models for overfitting: their holdout score is compared with their CV score. It was opened for more than one candidate, so it is a check and not a fully independent estimate |
 | `test.csv` | after the training data | 986 | Kaggle (no labels) |
 
 **Outer loop (model assessment):** three expanding-window folds. Each one trains on every
@@ -256,12 +268,18 @@ selectors) is part of the model pipeline, so it is refitted inside every fold.
 
 - Every run reports a **dummy floor** on the same folds (majority class / mean spend), so each
   score can be read against "no model".
-- The F1 threshold is chosen on the out-of-fold predictions of the outer loop, never on the
-  holdout or the test set.
-- A configuration replaces the current one only if it is better on **at least 2 of the 3
-  outer folds and on the mean**; when several pass, the best mean wins, and a near-tie that
-  makes the pipeline slower is not kept.
-- The scoreboard (`outputs/runs.csv`) has one row per task per run, with the configuration,
+- The F1 threshold is chosen on out-of-fold predictions of the final configuration (refitted on
+  each outer training set), never on the holdout or the test set.
+- The final parameters are fixed in `config.yaml` (`tune: false`). They were found with the whole
+  development period, so the CV scores of `--final` are slightly optimistic; the nested scores are
+  those of the tuned runs in the scoreboard.
+- Ridge can predict a negative spend. In the holdout evaluation, `predict.py` and `client.py` these
+  values become 0 €; in the CV they do not, so the CV error is slightly pessimistic (RMSE of 2101 €,
+  against 2093 € with the same correction).
+- Configurations were compared **case by case**, looking at the score on each of the 3 outer folds,
+  the mean and the training cost. No fixed rule was applied, because most differences are smaller
+  than the variation between folds.
+- The scoreboard (`outputs/runs_final.csv`) has one row per task per run, with the configuration,
   the score on each fold and every metric next to its floor. Two runs are only compared if
   they used the same data and cleaning.
 
@@ -281,8 +299,9 @@ that differ in one setting measure what that setting adds.
 | `adaboost` | ✓ | ✓ | base-tree depth, rounds, learning rate (and loss for regression) |
 | `xgboost` | ✓ | ✓ | trees, learning rate, depth, child weight, row/column sampling, `reg_lambda` |
 
-Search ranges are in `tuning.search_spaces`. A range was widened whenever the tuned value
-sat at its edge (e.g. XGBoost's learning rate down to 0.001).
+Search ranges are in `tuning.search_spaces`. A range was widened when the tuned value sat at its
+edge, except for XGBoost: a learning rate down to 0.001 produced almost constant probabilities,
+so its ranges went back to the original ones.
 
 ### Feature selection
 

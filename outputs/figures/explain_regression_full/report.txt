@@ -1,0 +1,83 @@
+
+Global explanations of the final model
+Permutation importance: drop in neg_root_mean_squared_error on the validation rows of each fold (original columns).
+mean |SHAP|: average change in the prediction, on 1000 development rows (features the model receives; empty = not kept or not a column).
+                                          importance     std  mean_abs_shap
+spend_365d                                  193.9053 81.1173       422.8463
+prior_total_spend                           163.5200 83.6634       298.2542
+spend_90d                                   122.7709 76.5305       179.6571
+payment_type                                 69.3717 69.1719       180.2539
+prior_purchase_count                         53.2819 27.0454       192.9412
+prior_mean_gap_days                          33.4870 27.1500        27.7530
+spend_180d                                   28.9557 11.0815       144.9528
+prior_max_purchase_value                     23.3036 24.5332       104.7991
+month_sin                                    19.4710  6.1117       187.7586
+discount_rate                                16.8953 18.5977       146.4147
+purchase_count_365d                          15.6175 20.5843       105.2912
+purchase_count_30d                           10.8055 12.8780       105.8518
+salesperson                                  10.3308 10.5779       109.9830
+prior_std_purchase_value                      7.1337  8.0409        80.3445
+prior_mean_purchase_value                     7.0725 12.6726        53.1382
+Custo                                         5.4049  7.1325        38.0766
+commercial_zone                               4.6410 14.8585         5.4944
+transport_method                              4.2244 14.6508       118.9296
+purchase_count_180d                           2.5448 16.0636       180.4126
+purchase_count_90d                            2.4048  2.6356        37.9317
+dayofweek_sin                                 2.1549 22.7190       125.8401
+days_since_previous_purchase                  1.7740  1.8370         5.5376
+Total Liquido                                 1.1450  4.9873        65.1908
+month_cos                                     1.1084  2.8764        24.2209
+prior_std_gap_days_was_missing                0.5186  0.4004         3.7943
+prior_std_purchase_value_was_missing          0.4193  0.3275         1.0324
+Total Desc_ Global                            0.4055  0.3401         0.3883
+document_series                               0.1784  0.3091        28.6235
+invoice_count_current_purchase                0.0333  2.2043         8.0230
+N_ Detalhes                                   0.0147  0.1278         8.2433
+prior_mean_purchase_value_was_missing         0.0070  0.0264         1.5083
+shipping_ratio                               -0.0023  0.0084         0.0072
+warehouse                                    -0.0272  0.0682         2.6649
+year                                         -0.0979  0.4420        31.7692
+random_noise                                 -0.1147  1.3201         5.9359
+days_since_previous_purchase_was_missing     -0.1592  0.1174         5.1013
+price_vs_mean                                -0.5266  0.5066        21.6334
+dayofweek_cos                                -0.5372  1.1525        24.2040
+prior_std_gap_days                           -0.6229  1.4815         3.4978
+recency_ratio                                -1.3363  1.2073         2.7715
+customer_tenure_days                         -4.0005 15.9403        86.3298
+prior_min_purchase_value                     -4.6064  4.0824        11.3844
+spend_30d                                    -6.9248  9.8897       148.1331
+tax_ratio                                    -7.1651 16.4202        13.8873
+Plots: /Users/joaosilva/ETAI-Final-Project-G25/outputs/figures/explain_regression_full (rankings.png: both rankings side by side)
+IDs outside regression development data: {10001418}
+
+Local explanations (spend (EUR))
+
+Purchase ID 10001969: spend (EUR) 1079.135
+  SHAP (base 1948.689 + contributions = prediction):
+    spend_365d                     -226.089
+    purchase_count_180d            +198.833
+    spend_90d                      -182.142
+    discount_rate                  -178.029
+    spend_180d                     -163.078
+  LIME (local linear model, fidelity R2 0.11):
+    1429.05 < spend_365d <= 4406.07 -489.501
+    spend_30d <= 0.00              +373.650
+    salesperson=VLOOKUP Master 1   +328.539
+    purchase_count_180d <= 1.00    +288.718
+    spend_90d <= 0.00              -272.638
+
+Purchase ID 10004420: spend (EUR) 4358.244
+  SHAP (base 1948.689 + contributions = prediction):
+    spend_365d                     +976.154
+    prior_total_spend              +666.761
+    prior_max_purchase_value       +345.505
+    prior_std_purchase_value       +316.530
+    prior_mean_purchase_value      +310.094
+  LIME (local linear model, fidelity R2 0.43):
+    spend_365d > 9834.30           +1216.223
+    prior_total_spend > 29979.52   +871.064
+    spend_180d > 5145.43           +450.385
+    month_sin > 0.50               -406.884
+    spend_30d <= 0.00              +305.707
+
+Plots: /Users/joaosilva/ETAI-Final-Project-G25/outputs/figures/explain_regression_full (purchase_<id>.png: SHAP and LIME side by side)

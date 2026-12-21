@@ -17,10 +17,6 @@ venv/
 
 /data/raw/*
 !/data/raw/.gitkeep
-/data/interim/*
-!/data/interim/.gitkeep
-/data/processed/*
-!/data/processed/.gitkeep
 
 
 /outputs/*
@@ -29,12 +25,23 @@ venv/
 !/outputs/runs.csv
 !/outputs/runs_final.csv
 !/outputs/runs/
-/artifacts/models/*
-!/artifacts/models/.gitkeep
+# results of the final models
+!/outputs/holdout_evaluation.json
+!/outputs/submission_kaggle.csv
+!/outputs/test_regression_predictions.csv
+!/outputs/figures/
 *.joblib
 *.pkl
+/artifacts/models/*
+!/artifacts/models/.gitkeep
+# final models, so that predict.py reproduces the submission without training
+!/artifacts/models/full/
+!/artifacts/models/full/*
 .ipynb_checkpoints/
 
 
 *.pem
 *.key
+
+# working notes, kept locally
+/docs/decision_log.md

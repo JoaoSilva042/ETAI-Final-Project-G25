@@ -1,14 +1,18 @@
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
-from sklearn.experimental import enable_iterative_imputer  # noqa: F401 (obrigatório para o IterativeImputer)
-from sklearn.impute import SimpleImputer, KNNImputer, IterativeImputer
-from sklearn.ensemble import RandomForestRegressor, IsolationForest
-from sklearn.preprocessing import (StandardScaler, RobustScaler, OneHotEncoder,
-                                   OrdinalEncoder, TargetEncoder)
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import IsolationForest, RandomForestRegressor
+from sklearn.experimental import enable_iterative_imputer  # noqa: F401 (needed to import IterativeImputer)
+from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
 from sklearn.neighbors import LocalOutlierFactor
-
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import (
+    OneHotEncoder,
+    OrdinalEncoder,
+    RobustScaler,
+    StandardScaler,
+    TargetEncoder,
+)
 
 
 class AnomalyScore(TransformerMixin, BaseEstimator):
@@ -33,7 +37,7 @@ class AnomalyScore(TransformerMixin, BaseEstimator):
             self.detector_ = LocalOutlierFactor(n_neighbors=self.n_neighbors, novelty=True)
         else:
             raise ValueError(f"Unknown anomaly method: {self.method}. Options: isolation_forest, lof")
-        self.detector_.fit(np.asarray(X))                 # without column names: transform may receive plain arrays
+        self.detector_.fit(np.asarray(X))  # without column names: transform may receive plain arrays
         self.n_features_in_ = np.asarray(X).shape[1]
         return self
 
@@ -59,9 +63,9 @@ def build_numeric_imputer(cfg, seed):
         return SimpleImputer(strategy=name)
     if name == "knn":
         return KNNImputer(**params)
-    if name == "iterative":       # "MICE": regressão linear bayesiana por dentro
+    if name == "iterative":  # MICE-style, with a Bayesian linear regression inside
         return IterativeImputer(random_state=seed, **params)
-    if name == "iterative_rf":    # o mesmo, com uma random forest por dentro
+    if name == "iterative_rf":  # the same, with a random forest inside
         rf = RandomForestRegressor(n_estimators=50, n_jobs=-1, random_state=seed)
         return IterativeImputer(estimator=rf, random_state=seed, **params)
     raise ValueError(f"Unknown numeric imputer: {name}")
@@ -78,28 +82,29 @@ def build_scaler(name):
 
 
 def build_categorical_imputer(name):
-    # Como na pipeline semanal: só most_frequent ou constant ("Missing")
     if name not in ("most_frequent", "constant"):
         raise ValueError(f"Unknown categorical imputer: {name}")
     return SimpleImputer(strategy=name, fill_value="Missing")
 
 
 def build_encoder(name, seed, min_frequency=None):
-    # Categorias novas no test nunca dão erro
+    # Categories unseen in training never raise an error
     if name == "onehot":
         return OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=min_frequency, sparse_output=False)
     if name == "ordinal":
         return OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1, min_frequency=min_frequency)
     if name == "target":
-        return TargetEncoder(random_state = seed)   # usa o y no fit; já faz cross-fitting interno
+        return TargetEncoder(random_state=seed)  # uses y in fit, with internal cross-fitting
     raise ValueError(f"Unknown encoder: {name}")
 
 
 def check_feature_lists(X, prep_config):
-    # Lição do Adult: uma coluna fora das listas é ignorada em silêncio.
-    listed = (set(prep_config["numeric_features"])
-              | set(prep_config["categorical_features"])
-              | set(prep_config.get("ordinal_features", {})))
+    # ColumnTransformer drops unlisted columns silently, so report them
+    listed = (
+        set(prep_config["numeric_features"])
+        | set(prep_config["categorical_features"])
+        | set(prep_config.get("ordinal_features", {}))
+    )
     not_listed = [c for c in X.columns if c not in listed]
     missing = [c for c in listed if c not in X.columns]
     if not_listed:
@@ -113,8 +118,8 @@ def build_preprocessor(X, features, prep_config, seed):
     numeric = [c for c in features["numeric_features"] if c in X]
     categorical = [c for c in features["categorical_features"] if c in X]
     ordinal = {c: order for c, order in features.get("ordinal_features", {}).items() if c in X}
-    
-    # Numéricas: com o KNN escala-se primeiro (distâncias); com os outros, imputa-se primeiro
+
+    # KNN imputation uses distances, so it needs scaled columns; the other imputers run before scaling
     imputer = build_numeric_imputer(prep_config["numeric_imputer"], seed)
     scaler = build_scaler(prep_config["scaler"])
     if prep_config["numeric_imputer"]["name"] == "knn":
@@ -125,21 +130,18 @@ def build_preprocessor(X, features, prep_config, seed):
     transformers = [("num", Pipeline(numeric_steps), numeric)]
 
     if categorical:
-        transformers.append(("cat", Pipeline([
-            ("impute", build_categorical_imputer(prep_config["categorical_imputer"])),
-            ("encode", build_encoder(prep_config["encoder"], seed, prep_config.get("min_category_frequency"))),
-            ("scale", build_scaler(prep_config["categorical_scaler"])),
-        ]), categorical))
+        transformers.append(
+            ("cat",Pipeline([
+                ("impute", build_categorical_imputer(prep_config["categorical_imputer"])),
+                ("encode",build_encoder(prep_config["encoder"], seed, prep_config.get("min_category_frequency")),),
+                ("scale", build_scaler(prep_config["categorical_scaler"])),]),categorical,))
 
     if ordinal:
-        # A ordem das categorias vem da config: [baixo, médio, alto]
-        transformers.append(("ord", Pipeline([
-            ("impute", build_categorical_imputer(prep_config["categorical_imputer"])),
-            ("encode", OrdinalEncoder(categories=list(ordinal.values()),
-                                      handle_unknown="use_encoded_value", unknown_value=-1)),
-            ("scale", build_scaler(prep_config["categorical_scaler"])),
-        ]), list(ordinal.keys())))
+        # The order of the categories comes from the config: [low, medium, high]
+        transformers.append(("ord",Pipeline([
+                        ("impute", build_categorical_imputer(prep_config["categorical_imputer"])),
+                        ("encode",OrdinalEncoder(categories=list(ordinal.values()), handle_unknown="use_encoded_value", unknown_value=-1),),
+                        ("scale", build_scaler(prep_config["categorical_scaler"])),
+                    ]),list(ordinal.keys()),))
 
     return ColumnTransformer(transformers, verbose_feature_names_out=False).set_output(transform="pandas")
-
-

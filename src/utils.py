@@ -1,4 +1,5 @@
-#Utilitários partilhados: raiz do projeto, caminhos e leitura da config.
+"""Project root, paths and config loading."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def resolve_path(path_str) -> Path:
-    #Caminhos da config são relativos à raiz do projeto, não ao diretório atual.
+    
     p = Path(path_str)
     return p if p.is_absolute() else ROOT / p
 

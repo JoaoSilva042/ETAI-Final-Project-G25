@@ -7,7 +7,7 @@ from src.validation import expanding_window_splits, inner_validation_starts
 
 
 def suggest_params(trial, space):
-    """Traduz o search space da config em valores escolhidos pelo Optuna para este trial."""
+    """Turns the search space of the config into the values Optuna picks for this trial."""
     params = {}
     for name, spec in space.items():
         if spec["type"] == "int":
@@ -22,12 +22,12 @@ def suggest_params(trial, space):
 
 
 def get_search_space(config, task):
-    """Junta o espaço do modelo ativo com o do método de seleção ativo (opção b)."""
+    """Search space of the active model plus that of the active selection method."""
     task_cfg = config["tasks"][task]
     model_cfg = task_cfg["model"]
     spaces = config["tuning"]["search_spaces"]
     model_space = dict(spaces[task].get(model_cfg["type"], {}))
-    # Com log_target o modelo fica dentro do TransformedTargetRegressor: model__x -> model__regressor__x
+    # With log_target the model sits inside a TransformedTargetRegressor
     if task == "regression" and model_cfg.get("log_target", False):
         model_space = {k.replace("model__", "model__regressor__", 1): v for k, v in model_space.items()}
 
@@ -37,15 +37,16 @@ def get_search_space(config, task):
 
 
 def inner_splits(dates_outer_train, outer_val_start, config):
-    """Inner folds DENTRO do treino de um outer fold. As posições são relativas a esse treino."""
+    """Inner folds inside one outer training set. Positions are relative to that training set"""
     v = config["validation"]
-    starts = inner_validation_starts(outer_val_start, v["inner"]["n_splits"],
-                                     v["inner"]["validation_months"], v["horizon_days"])
+    starts = inner_validation_starts(
+        outer_val_start, v["inner"]["n_splits"], v["inner"]["validation_months"], v["horizon_days"]
+    )
     return expanding_window_splits(dates_outer_train, starts, v["inner"]["validation_months"], v["horizon_days"])
 
 
 def cv_score(pipeline, X, y, splits, scorer):
-    """Média do score nos folds dados. Cada fold treina uma cópia nova da pipeline (clone)."""
+    """Mean score over the folds given; each fold fits a new copy of the pipeline."""
     scores = []
     for tr, va in splits:
         model = clone(pipeline).fit(X.iloc[tr], y.iloc[tr])
@@ -54,15 +55,16 @@ def cv_score(pipeline, X, y, splits, scorer):
 
 
 def tune(pipeline, X, y, splits, config, task):
-    """Procura os melhores hiperparâmetros com o Optuna, avaliando cada trial nos 'splits' dados.
+    """Searches the best hyperparameters with Optuna, scoring each trial on the splits given.
 
-    Devolve os melhores parâmetros e o study (com o histórico de todos os trials)."""
+    Returns the best parameters and the study
+    """
     task_cfg = config["tasks"][task]
-    if not task_cfg["tune"]:          # tuning desligado: ficam os params da config
+    if not task_cfg["tune"]:  # the parameters in the config are used
         return {}, None
     tuning_cfg = config["tuning"]
     space = get_search_space(config, task)
-    scorer = get_scorer(task_cfg["metric"])   # ex.: roc_auc | neg_root_mean_squared_error
+    scorer = get_scorer(task_cfg["metric"])
 
     def objective(trial):
         params = suggest_params(trial, space)
@@ -70,7 +72,9 @@ def tune(pipeline, X, y, splits, config, task):
         return cv_score(candidate, X, y, splits, scorer)
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
-    study = optuna.create_study(direction="maximize",     # os scorers do sklearn são sempre "maior = melhor"
-                                sampler=optuna.samplers.TPESampler(seed=tuning_cfg["seed"]))
+    study = optuna.create_study(
+        direction="maximize",  # higher is always better
+        sampler=optuna.samplers.TPESampler(seed=tuning_cfg["seed"]),
+    )
     study.optimize(objective, n_trials=tuning_cfg["n_trials"])
     return study.best_params, study

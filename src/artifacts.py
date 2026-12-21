@@ -1,8 +1,10 @@
-# Gravação e carregamento dos modelos treinados e dos metadados.
-#
-# Há duas variantes de artefactos, em artifacts/models/<variante>/:
-#   dev  -> treinada só no dev; serve para avaliar no holdout (evaluate)
-#   full -> reajustada em dev + holdout; serve para prever (predict / Kaggle)
+"""Saves and loads the trained models and their metadata.
+
+There are two variants, in artifacts/models/<variant>/:
+    dev  -> fitted on the development period only; evaluated on the holdout
+    full -> refitted on every cleaned row; used by predict.py and client.py
+"""
+
 from __future__ import annotations
 
 import importlib.metadata
@@ -32,7 +34,6 @@ def variant_dir(config: dict, variant: str) -> Path:
 
 
 def save_task_model(pipeline: object, task: str, config: dict, variant: str) -> Path:
-    # Grava a pipeline (prep -> select -> model) já ajustada de UMA tarefa
     folder = variant_dir(config, variant)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / TASK_FILES[task]
@@ -41,13 +42,13 @@ def save_task_model(pipeline: object, task: str, config: dict, variant: str) -> 
 
 
 def update_metadata(config: dict, variant: str, **fields) -> Path:
-    # Junta campos ao metadata.json, para cada tarefa poder ser treinada à vez
+    """Adds fields to metadata.json and keeps the ones already there."""
     folder = variant_dir(config, variant)
     folder.mkdir(parents=True, exist_ok=True)
     meta_path = folder / "metadata.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
     meta.update(fields)
-    # As versões ficam guardadas para avisar se o modelo for carregado noutro ambiente
+    # load_artifacts warns if the model is loaded with another scikit-learn version
     meta["library_versions"] = {
         "python": platform.python_version(),
         "scikit-learn": sklearn.__version__,
@@ -60,7 +61,6 @@ def update_metadata(config: dict, variant: str, **fields) -> Path:
 
 
 def load_artifacts(config: dict, variant: str) -> tuple[object, object, dict]:
-    # Carrega classifier, regressor e metadata.json sem retreinar
     folder = variant_dir(config, variant)
     clf_path = folder / TASK_FILES["classification"]
     reg_path = folder / TASK_FILES["regression"]

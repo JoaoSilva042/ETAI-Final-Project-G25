@@ -5,15 +5,13 @@ project:
 data:
   train: data/raw/train.csv
   test: data/raw/test.csv
-  customers: data/raw/clientes.csv
   sample_submission: data/raw/sample_submission.csv
-
 
 tasks:
   classification:
     model: {type: xgboost, params: {n_estimators: 55, learning_rate: 0.10978922294396802, max_depth: 3, min_child_weight: 25.913489354434944, subsample: 0.5315885110781091, colsample_bytree: 0.8225583242916082, reg_lambda: 2.3079364848049115}}   # dummy | logistic_regression | random_forest | oblique_random_forest | adaboost | xgboost
-    metric: roc_auc                                  # decisão B: o threshold do F1 escolhe-se depois
-    tune: false                                   # false: usa os params acima, sem Optuna (fixados com o tuning da run 2026-12-21_03-40-15)
+    metric: roc_auc                                  # the F1 threshold is chosen  on out-of-fold predictions
+    tune: false                                   # when false, uses the params above 
     preprocessing:
       numeric_imputer: {name: median, params: {}}    # median | mean | knn | iterative | iterative_rf
       categorical_imputer: constant                  # constant | most_frequent
@@ -27,7 +25,7 @@ tasks:
   regression:
     model: {type: ridge, params: {alpha: 481.89235097982663}, log_target: false}   # dummy | ridge | random_forest | adaboost | xgboost
     metric: neg_root_mean_squared_error
-    tune: false                                   # alpha fixado com o tuning da run 2026-12-21_03-40-15
+    tune: false                                   
     preprocessing:
       numeric_imputer: {name: median, params: {}}
       categorical_imputer: constant
@@ -37,7 +35,6 @@ tasks:
       min_category_frequency: 0.005
     anomaly: {enabled: false, method: lof, n_neighbors: 20}
     feature_selection: {enabled: false, method: model, params: {}}
-
 
 cleaning:
   placeholder_tokens:
@@ -86,7 +83,7 @@ cleaning:
     - {column: purchase_count_180d, max: purchase_count_365d}
     - {column: spend_30d, max: spend_90d}
     - {column: spend_90d, max: spend_180d}
-    - {column: spend_365d, max: prior_total_spend}   # D-028: 39 linhas no treino com spend_365d > gasto total; tem de vir antes da linha seguinte
+    - {column: spend_365d, max: prior_total_spend}   # must come before the next rule
     - {column: spend_180d, max: spend_365d}
     - {column: prior_max_purchase_value, max: prior_total_spend}
     - {column: prior_mean_purchase_value, min: prior_min_purchase_value}
@@ -95,13 +92,11 @@ cleaning:
   canonical_categories: {}
   
   columns_to_drop: []
-  
-  
+
   id_column: "ID"
   non_feature_columns: ["ID", "customer_id", "repeat_purchase_90d", "spend_next_90d"]
   max_missing_fraction: 0.9
   duplicate_id_keep: "first"
-
 
 feature_engineering:
   fill_from_ratio:
@@ -129,12 +124,11 @@ feature_engineering:
     cyclical: ["month", "dayofweek"]
     plain: ["year"]
 
-  missing_indicators:          # cria <coluna>_was_missing (0/1); NaN estruturais (sem histórico)
-    - "prior_mean_purchase_value"     # NaN <=> 0 compras anteriores
-    - "prior_std_purchase_value"      # NaN <=> <= 1 compra
-    - "prior_std_gap_days"            # NaN <=> <= 2 compras
-    - "days_since_previous_purchase"  # novos + NaN "aleatórios" em clientes com histórico
-
+  missing_indicators:          # creates <column>_was_missing (0/1); missing by construction 
+    - "prior_mean_purchase_value"     # missing 0 previous purchases
+    - "prior_std_purchase_value"      # missing at most 1
+    - "prior_std_gap_days"            # missing at most 2
+    - "days_since_previous_purchase"  # new customers, plus some rows with history
 
 preprocessing:
 
@@ -163,7 +157,7 @@ preprocessing:
     - "purchase_count_365d"
     - "spend_365d"
     - "random_noise"
-    # features criadas no feature engineering
+    # created in feature_engineering
     - "shipping_ratio"
     - "tax_ratio"
     - "price_vs_mean"
@@ -174,7 +168,7 @@ preprocessing:
     - "dayofweek_sin"
     - "dayofweek_cos"
     - "year"
-    # indicadores de missing (feature_engineering.missing_indicators)
+    # created by feature_engineering.missing_indicators
     - "prior_mean_purchase_value_was_missing"
     - "prior_std_purchase_value_was_missing"
     - "prior_std_gap_days_was_missing"
@@ -185,12 +179,8 @@ preprocessing:
     - "commercial_zone"
     - "transport_method"
     - "warehouse"
-    - "document_series"  # preencher: payment_type, salesperson, ...
-  ordinal_features: {}      # ex.: {tamanho: ["pequeno", "medio", "grande"]}  (só se a EDA encontrar)
-
-
-
-
+    - "document_series"
+  ordinal_features: {}      # ex: {size: ["small", "medium", "large"]}
 
 columns:
   extras:
@@ -199,16 +189,9 @@ columns:
     date: purchase_date
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
-  amount: "Total a Pagar" #verificar
-  prior_purchase_count: prior_purchase_count   # 0 -> cliente novo (client.py)
-
-
-
-
-
+  prior_purchase_count: prior_purchase_count   # 0 -> new customer (client.py)
 
 validation:
-  strategy: purged_expanding_window
   horizon_days: 90
   purchase_date: "purchase_date"
 
@@ -225,7 +208,6 @@ validation:
     n_splits: 3
     validation_months: 6
 
-
 tuning:
   n_trials: 30
   seed: 42
@@ -233,7 +215,7 @@ tuning:
   search_spaces:
     classification:
       logistic_regression:
-        model__C: {type: float, low: 0.001, high: 100.0, log: true}   # força da regularização (menor = mais forte)
+        model__C: {type: float, low: 0.001, high: 100.0, log: true}   # smaller = stronger regularisation
         model__max_iter: {type: categorical, choices: [2000]}
 
       random_forest:
@@ -244,12 +226,12 @@ tuning:
 
       oblique_random_forest:
         model__n_estimators: {type: int, low: 50, high: 300, log: true}
-        model__estimator__project__n_components: {type: int, low: 2, high: 35}   # nº de projeções por árvore
+        model__estimator__project__n_components: {type: int, low: 2, high: 35}   # projections per tree
         model__estimator__tree__max_depth: {type: int, low: 3, high: 40}
         model__estimator__tree__min_samples_leaf: {type: int, low: 1, high: 100, log: true}
 
       adaboost:
-        model__estimator__max_depth: {type: int, low: 1, high: 6}   # profundidade das árvores de base
+        model__estimator__max_depth: {type: int, low: 1, high: 6}   # depth of the base trees
         model__n_estimators: {type: int, low: 25, high: 400, log: true}
         model__learning_rate: {type: float, low: 0.01, high: 1.0, log: true}
 
@@ -287,7 +269,7 @@ tuning:
         model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
         model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
 
-    # Parâmetros da seleção: usados conforme o método escolhido em feature_selection.method
+    # Used according to feature_selection.method of each task
     feature_selection:
       classification:
         vote:  {select__min_votes: {type: int, low: 1, high: 3}}
@@ -302,11 +284,9 @@ tuning:
         rfe:   {select__n_features_to_select: {type: int, low: 5, high: 40}}
         l1:    {select__estimator__alpha: {type: float, low: 0.1, high: 100.0, log: true}}
 
-
 artifacts:
   models_dir: artifacts/models
-  eval_variant: dev        # modelo treinado só no dev -> evaluate
-  predict_variant: full    # modelo reajustado em todas as linhas limpas (dev + intervalo + holdout) -> predict / Kaggle
+  predict_variant: full    # refitted on every cleaned row; used by predict.py and client.py
 
 outputs:
   holdout_report: outputs/holdout_evaluation.json
@@ -318,19 +298,16 @@ outputs:
   scoreboard: outputs/runs_final.csv
   runs_dir: outputs/runs
 
-
-
 evaluation:
   metrics:
     classification: [roc_auc, f1, accuracy, precision, recall, average_precision]
     regression: [neg_root_mean_squared_error, neg_mean_absolute_error, r2]
 
-
 explain:
-  enabled: true                   # só no --final: explica os modelos full (SHAP, LIME, permutation importance)
-  ids: [10001969, 10001418, 10004420]   # compras do dev explicadas uma a uma: perto do limiar / "não volta" com confiança / gasto alto
-  n_repeats: 5                    # permutation importance: vezes que cada coluna é baralhada em cada fold
-  n_rows: 1000                    # SHAP global: linhas do dev explicadas
-  n_background: 100               # SHAP: linhas de referência (a previsão média nelas é o valor base)
-  lime_num_features: 5            # LIME: número de features do modelo linear local
+  enabled: true                   # only in --final
+  ids: [10001969, 10001418, 10004420]   # dev purchases - near the threshold / confident "does not return" / high spend
+  n_repeats: 5                    # permutation importance
+  n_rows: 1000                    # global SHAP: dev rows explained
+  n_background: 100               # SHAP: reference rows 
+  lime_num_features: 5            # LIME: features in the local linear model
   random_state: 42

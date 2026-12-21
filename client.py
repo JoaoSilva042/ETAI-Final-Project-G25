@@ -2,8 +2,9 @@
 
 Examples (from the project root):
     python client.py --id 12345                 # a row of test.csv
-    python client.py --input purchase.csv       # a file (csv or json) with one purchase
+    python client.py --input data/examples/new_customer.json    # a file (csv or json) with one purchase
 """
+
 import argparse
 import json
 
@@ -18,7 +19,10 @@ def main() -> None:
     parser.add_argument("--config", default=None, help="Path to config.yaml (default: the one in the project root).")
     args = parser.parse_args()
 
-    result = predict_single_purchase(args.config, input_path=args.input, row_id=args.id)
+    try:
+        result = predict_single_purchase(args.config, input_path=args.input, row_id=args.id)
+    except (FileNotFoundError, ValueError) as error:
+        parser.exit(1, f"Error: {error}\n")
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

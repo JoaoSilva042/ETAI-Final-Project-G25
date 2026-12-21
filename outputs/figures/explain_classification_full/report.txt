@@ -1,0 +1,97 @@
+
+Global explanations of the final model
+Permutation importance: drop in roc_auc on the validation rows of each fold (original columns).
+mean |SHAP|: average change in the prediction, on 1000 development rows (features the model receives; empty = not kept or not a column).
+                                          importance    std  mean_abs_shap
+purchase_count_365d                           0.0331 0.0128         0.0751
+spend_365d                                    0.0117 0.0045         0.0356
+discount_rate                                 0.0071 0.0038         0.0387
+transport_method                              0.0065 0.0037         0.0192
+purchase_count_90d                            0.0058 0.0046         0.0217
+spend_90d                                     0.0055 0.0006         0.0114
+month_sin                                     0.0046 0.0044         0.0327
+prior_total_spend                             0.0035 0.0020         0.0095
+prior_mean_gap_days                           0.0034 0.0042         0.0341
+dayofweek_sin                                 0.0027 0.0032         0.0169
+Total Liquido                                 0.0027 0.0010         0.0218
+tax_ratio                                     0.0024 0.0006         0.0117
+prior_purchase_count                          0.0022 0.0037         0.0091
+prior_std_gap_days                            0.0017 0.0003         0.0092
+prior_max_purchase_value                      0.0011 0.0020         0.0036
+recency_ratio                                 0.0010 0.0015         0.0118
+spend_180d                                    0.0010 0.0008         0.0047
+prior_min_purchase_value                      0.0008 0.0011               
+days_since_previous_purchase                  0.0007 0.0012         0.0110
+salesperson                                   0.0006 0.0005         0.0194
+prior_std_purchase_value                      0.0004 0.0006               
+purchase_count_180d                           0.0004 0.0003         0.0179
+year                                          0.0001 0.0002               
+N_ Detalhes                                   0.0001 0.0002               
+month_cos                                     0.0001 0.0002               
+Total Desc_ Global                            0.0001 0.0001               
+document_series                               0.0001 0.0001         0.0082
+warehouse                                     0.0000 0.0001         0.0001
+invoice_count_current_purchase                0.0000 0.0000               
+shipping_ratio                                0.0000 0.0000               
+prior_mean_purchase_value                    -0.0000 0.0003               
+Custo                                        -0.0000 0.0001               
+dayofweek_cos                                -0.0000 0.0000               
+commercial_zone                              -0.0001 0.0001               
+prior_std_purchase_value_was_missing         -0.0001 0.0001               
+customer_tenure_days                         -0.0001 0.0002               
+price_vs_mean                                -0.0001 0.0002               
+prior_mean_purchase_value_was_missing        -0.0001 0.0001               
+days_since_previous_purchase_was_missing     -0.0001 0.0001               
+random_noise                                 -0.0001 0.0001               
+purchase_count_30d                           -0.0001 0.0002               
+prior_std_gap_days_was_missing               -0.0001 0.0002               
+payment_type                                 -0.0001 0.0002               
+spend_30d                                    -0.0002 0.0003               
+anomaly_score                                                       0.0082
+Plots: /Users/joaosilva/ETAI-Final-Project-G25/outputs/figures/explain_classification_full (rankings.png: both rankings side by side)
+
+Local explanations (repeat probability)
+
+Purchase ID 10001418: repeat probability 0.147
+  SHAP (base 0.515 + contributions = prediction):
+    purchase_count_365d            -0.067
+    prior_mean_gap_days            -0.048
+    salesperson                    -0.039
+    spend_365d                     -0.036
+    discount_rate                  -0.035
+  LIME (local linear model, fidelity R2 0.25):
+    purchase_count_365d <= 1.00    -0.112
+    prior_mean_gap_days > 95.25    -0.090
+    month_sin > 0.50               -0.074
+    discount_rate <= 0.00          -0.067
+    spend_365d <= 598.17           -0.059
+
+Purchase ID 10001969: repeat probability 0.488
+  SHAP (base 0.515 + contributions = prediction):
+    spend_365d                     +0.057
+    prior_mean_gap_days            +0.057
+    purchase_count_365d            -0.046
+    discount_rate                  -0.042
+    month_sin                      -0.031
+  LIME (local linear model, fidelity R2 0.15):
+    1.00 < purchase_count_365d <= 3.00 -0.090
+    discount_rate <= 0.00          -0.072
+    salesperson=VLOOKUP Master 1   +0.047
+    -0.87 < month_sin <= -0.50     +0.040
+    purchase_count_90d <= 0.00     -0.032
+
+Purchase ID 10004420: repeat probability 0.770
+  SHAP (base 0.515 + contributions = prediction):
+    purchase_count_365d            +0.147
+    spend_365d                     +0.071
+    prior_mean_gap_days            +0.053
+    Total Liquido                  +0.029
+    month_sin                      -0.026
+  LIME (local linear model, fidelity R2 0.54):
+    purchase_count_365d > 7.00     +0.257
+    month_sin > 0.50               -0.083
+    discount_rate <= 0.00          -0.073
+    prior_mean_gap_days <= 48.13   +0.063
+    spend_365d > 5975.34           +0.061
+
+Plots: /Users/joaosilva/ETAI-Final-Project-G25/outputs/figures/explain_classification_full (purchase_<id>.png: SHAP and LIME side by side)

@@ -1,16 +1,26 @@
-import numpy as np
 from functools import partial
+
+import numpy as np
 from sklearn.base import BaseEstimator
-from sklearn.feature_selection import (SelectorMixin, SelectKBest, SelectFromModel, RFE,
-                                       mutual_info_classif, mutual_info_regression)
-from sklearn.ensemble import (RandomForestClassifier, RandomForestRegressor,
-                              GradientBoostingClassifier, GradientBoostingRegressor)
-from sklearn.linear_model import LogisticRegression, Lasso, Ridge
+from sklearn.ensemble import (
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
+    RandomForestClassifier,
+    RandomForestRegressor,
+)
+from sklearn.feature_selection import (
+    RFE,
+    SelectFromModel,
+    SelectKBest,
+    SelectorMixin,
+    mutual_info_classif,
+    mutual_info_regression,
+)
+from sklearn.linear_model import Lasso, LogisticRegression, Ridge
 
 
 def _l1_model(task, strength, seed):
-    # Juiz L1: empurra os coeficientes das features inúteis para zero.
-    # Classificação: C pequeno = mais forte. Regressão: alpha grande = mais forte.
+    # Classification: small C = stronger penalty  Regression: large alpha = stronger penalty
     if task == "classification":
         return LogisticRegression(l1_ratio=1.0, solver="liblinear", C=strength, random_state=seed)
     return Lasso(alpha=strength, random_state=seed, max_iter=5000)
@@ -22,7 +32,7 @@ def _forest(task, seed):
 
 
 class VoteSelector(SelectorMixin, BaseEstimator):
-    """Três juízes votam em cada feature; fica se tiver pelo menos min_votes votos."""
+    """Random forest, gradient boosting and an L1 model vote; a feature stays with at least min_votes."""
 
     def __init__(self, task="classification", min_votes=2, l1_strength=0.01, random_state=None):
         self.task = task
@@ -36,7 +46,7 @@ class VoteSelector(SelectorMixin, BaseEstimator):
         booster = boost_cls(random_state=self.random_state).fit(X, y)
         l1 = _l1_model(self.task, self.l1_strength, self.random_state).fit(X, y)
 
-        # ravel: a logística dá coef_ com uma linha por classe, o Lasso dá uma lista simples
+        # ravel: LogisticRegression returns a 2D coef Lasso a 1D one
         l1_coef = np.abs(np.ravel(l1.coef_))
 
         self.votes_ = (
@@ -52,30 +62,30 @@ class VoteSelector(SelectorMixin, BaseEstimator):
 
 
 def build_selector(sel_config, task, seed):
-    """Devolve o passo de seleção escolhido na config, ou None (sem seleção)."""
+    """Returns the selection step chosen in the config or None"""
     name = sel_config.get("method", "none")
     p = sel_config.get("params", {}) or {}
 
     if name == "none":
         return None
     if name == "vote":
-        # C na classificação (pequeno = forte), alpha na regressão (grande = forte)
+        # C for classification, alpha for regression
         default = 0.01 if task == "classification" else 10.0
-        return VoteSelector(task=task, min_votes=p.get("min_votes", 2),
-                            l1_strength=p.get("l1_strength", default), random_state=seed)
+        return VoteSelector(
+            task=task, min_votes=p.get("min_votes", 2), l1_strength=p.get("l1_strength", default), random_state=seed
+        )
     if name == "kbest":
-        # Filter: as k features com mais informação mútua com o target (sem modelo)
+        
         score = mutual_info_classif if task == "classification" else mutual_info_regression
         return SelectKBest(score_func=partial(score, random_state=seed), k=p.get("k", 20))
     if name == "model":
-        # Embedded: importância de uma random forest acima do limiar ("mean", "median", "1.5*mean"...)
+        # Embedded: random-forest importance above the threshold
         return SelectFromModel(_forest(task, seed), threshold=p.get("threshold", "mean"))
     if name == "l1":
         default = 0.01 if task == "classification" else 10.0
         return SelectFromModel(_l1_model(task, p.get("strength", default), seed))
     if name == "rfe":
-        # Wrapper barato: remove 'step' features de cada vez pela importância de um modelo linear
-        est = (LogisticRegression(max_iter=2000, random_state=seed)
-               if task == "classification" else Ridge())
+        # Wrapper: drops 'step' features at a time - ranked by the coefs of a linear model
+        est = LogisticRegression(max_iter=2000, random_state=seed) if task == "classification" else Ridge()
         return RFE(est, n_features_to_select=p.get("n_features", 20), step=p.get("step", 2))
     raise ValueError(f"Unknown feature selection method: {name}")
