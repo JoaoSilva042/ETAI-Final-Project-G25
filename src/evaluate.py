@@ -45,10 +45,10 @@ def _by_quarter(dates, y_true, y_prob, y_pred) -> dict:
     return out
 
 
-def _error_by_decile(y_true, y_pred) -> dict:
-    """Error per decile of the actual spend"""
+def _error_by_decile(y_true, y_pred, by_prediction=False) -> dict:
+    """Error per decile of the actual spend, or of the predicted spend"""
     d = pd.DataFrame({"y": y_true, "p": y_pred})
-    d["decile"] = pd.qcut(d["y"], 10, labels=False, duplicates="drop")
+    d["decile"] = pd.qcut(d["p"] if by_prediction else d["y"], 10, labels=False, duplicates="drop")
     return {
         int(k): {
             "mean_actual": float(g["y"].mean()),
@@ -162,6 +162,7 @@ def evaluate_holdout(config_path=None) -> dict:
         "mae": float(mean_absolute_error(y_true_ret, y_pred_ret)),
         "r2": float(r2_score(y_true_ret, y_pred_ret)),
         "error_by_spend_decile": _error_by_decile(y_true_ret, y_pred_ret),
+        "error_by_predicted_decile": _error_by_decile(y_true_ret, y_pred_ret, by_prediction=True),
     }
 
     # Both models together
