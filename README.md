@@ -23,12 +23,21 @@ the pipeline:
 The experiments and the choice of the final models are documented in
 [`notebooks/03_Model_Optimisation_and_Selection.ipynb`](notebooks/03_Model_Optimisation_and_Selection.ipynb).
 
+The explanations of both final models (permutation importance, SHAP and LIME) are in
+[`notebooks/04_Explainability.ipynb`](notebooks/04_Explainability.ipynb), and the open-ended section, which uses the
+predictions to find customers to contact and checks how reliable the spend estimates are, is in
+[`notebooks/05_Commercial_Insights.ipynb`](notebooks/05_Commercial_Insights.ipynb).
+
 ## Final models
 
 | Task | Model | Cross-validation | Holdout (2024 onwards) |
 |---|---|---|---|
 | Classification | XGBoost with LOF anomaly score and vote feature selection | ROC-AUC 0.800 | ROC-AUC 0.803, F1 0.788 |
 | Regression | Ridge with all features | RMSE 2106 € | RMSE 1863 €, MAE 1129 €, R² 0.591 |
+
+The regressor is trained only on purchases where the customer returned, so it predicts the spend *if the
+customer returns*. When the classifier predicts "does not return", the spend is 0 €. The expected value of a
+purchase is the probability of returning × the spend if the customer returns.
 
 ## Project structure
 
@@ -282,8 +291,6 @@ selectors) is part of the model pipeline, so it is refitted inside every fold.
 
 - Every run reports a **dummy floor** on the same folds (majority class / mean spend), so each
   score can be read against "no model".
-- The F1 threshold is chosen on out-of-fold predictions of the final configuration (refitted on
-  each outer training set), never on the holdout or the test set.
 - The final parameters are fixed in `config.yaml` (`tune: false`). They were found with the whole
   development period, so the CV scores of `--final` are slightly optimistic; the nested scores are
   those of the tuned runs in the scoreboard.
@@ -291,8 +298,7 @@ selectors) is part of the model pipeline, so it is refitted inside every fold.
   values become 0 €; in the CV they do not, so the CV error is slightly pessimistic (RMSE of 2101 €,
   against 2093 € with the same correction).
 - Configurations were compared **case by case**, looking at the score on each of the 3 outer folds,
-  the mean and the training cost. No fixed rule was applied, because most differences are smaller
-  than the variation between folds.
+  the mean and the training cost.
 - The scoreboard (`outputs/runs_final.csv`) has one row per task per run, with the configuration,
   the score on each fold and every metric next to its floor. Two runs are only compared if
   they used the same data and cleaning.
